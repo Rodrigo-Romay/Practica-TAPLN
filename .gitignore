@@ -244,3 +244,7 @@ results/llm/*
 
 # Resultados del RAG (índice y evidencias recuperadas)
 !results/rag/
+
+results/rag/*.npy
+
+!results/final/
