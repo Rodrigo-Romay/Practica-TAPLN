@@ -117,13 +117,13 @@ def real_news(df, n):
 
 
 def lead(headline, text, target):
-    """Titular más las primeras frases enteras que dejan la longitud lo más cerca de `target` palabras."""
-    parts = [str(headline).strip().rstrip(".") + "."]
-    options = [parts[0]]
-    for sentence in re.split(r"(?<=[.!?])\s+", " ".join(str(text).split())):
-        parts.append(sentence)
-        options.append(" ".join(parts))
-        if n_words(options[-1]) >= target:
+    """Titular más el principio del texto, cortado en el signo de puntuación más cercano a `target` palabras."""
+    head = str(headline).strip().rstrip(".") + "."
+    options, taken = [head], head
+    for chunk in re.split(r"(?<=[.!?,;:])\s+", " ".join(str(text).split())):
+        taken = f"{taken} {chunk}"
+        options.append(taken.rstrip(",;:"))
+        if n_words(taken) >= target:
             break
     return min(options, key=lambda s: abs(n_words(s) - target))
 
