@@ -206,7 +206,7 @@ El diario se reconstruye con el historial de commits (`git log --all`) y con las
 - **Ventaja significativa sobre el char-SVM:** F1 +0,208 [0,159; 0,259] con umbral y +0,133 con rango; AUC +0,135 [0,102; 0,168]; p ≈ 0 en todos.
 - **De dev a test:** el LLM pasa de F1 0,942 y AUC 0,988 a 0,857 y 0,951. El SVM pasa de AUC 0,886 a 0,816 y de F1 0,806 a 0,649. Los dos sufren el cambio de dominio, el LLM bastante menos.
 - **Es un problema de calibración, como en el SVM:** el AUC se mantiene, pero con umbral 0 solo se marca Fake el 40,6 % (real: 50 %). Precisión 0,957 y recall 0,776: el modelo es prudente y deja pasar bulos. Con rango 50 % el F1 sube a 0,878 a costa de más falsos positivos (35 frente a 10).
-- **El umbral 8,00 óptimo en dev** (que en `06_calibracion` no se adoptó por no superar el 0,01 de mejora en *leave-topic-out*) apuntaba en la dirección correcta. Se deja constancia pero no se cambia nada: la regla se fijó de antemano.
+- **El umbral 8,00 óptimo en dev** (que en `06_calibracion` no se adoptó por no superar el 0,01 de mejora en *leave-topic-out*) tampoco habría ayudado en test: al ser más exigente marca aún menos Fake y baja el F1 de 0,857 a 0,845 (recall 0,745). Es una comprobación descriptiva, hecha después de la evaluación, y respalda la decisión de no adoptarlo.
 - **Sensibilidad al supuesto del 50 %:** entre el 40 y el 60 % el F1 de Gemma se mueve entre 0,850 y 0,880.
 - **COVID frente a no COVID:** F1 0,844 y 0,871, AUC 0,956 y 0,941. Para el LLM **el cambio de dominio COVID casi no importa**; el SVM sí sufre más en COVID (0,603 frente a 0,696).
 - **Longitud:** el AUC del LLM es 0,955 (≤ 400 palabras), 0,929 (401-800) y 0,980 (> 800). El char-SVM casi no marca Fake en textos largos (F1 0,08 por encima de 800).
@@ -217,35 +217,37 @@ El diario se reconstruye con el historial de commits (`git log --all`) y con las
 - El resultado principal es el de **umbral 0**; el de rango 50 % se informa como variante transductiva.
 - **Limitaciones para la memoria:** la caída de dev a test mezcla el optimismo de haber elegido la configuración en dev con el cambio de dominio, y no se pueden separar con estos datos. Además, en los conjuntos recientes el AUC era menor (0,79-0,90) que en test (0,951), lo que sugiere que test, anterior a 2022, sigue siendo más fácil para el modelo que noticias posteriores a su corte; las muestras recientes son pequeñas.
 
-## 11-12-2026 · Calibración de probabilidades (`notebooks/07_calibracion_probabilidades.ipynb`)
+## 11-12-2026/15-12-2026 · Calibración de probabilidades (`notebooks/07_calibracion_probabilidades.ipynb`)
 
-**Qué se hizo.** Solo CPU y solo con puntuaciones guardadas: dev, `dev_corto`, originales y sintéticos. **No se usó test** (sus ficheros traen la etiqueta). Se compararon `p_fake` original, *temperature scaling* (`sigmoid(logit_diff / T)`) y Platt (`sigmoid(a·logit_diff + b)`). En dev se ajustó con validación cruzada estratificada de 5 pliegues; en el resto se aplicó el ajuste de todo dev sin reajustar. Métricas: ECE (10 bins) y Brier. Resultados en `results/calibracion/`.
+**Qué se hizo.** Solo CPU y puntuaciones ya guardadas. Se compararon `p_fake` original, *temperature scaling* (`sigmoid(logit_diff / T)`) y Platt (`sigmoid(a·logit_diff + b)`), medidos con ECE (10 bins) y Brier. En dev se ajustó con validación cruzada de 5 pliegues; en el resto se aplicó el ajuste de todo dev. El 15-12 se añadieron los IC por *bootstrap* (2.000 réplicas, con diferencias emparejadas) y test, que es solo descriptivo y no interviene en ningún ajuste. Resultados en `results/calibracion/`.
 
 **Descubrimientos.**
 
-| ECE | original | temperature | Platt |
-|---|---|---|---|
-| dev | 0,056 | **0,029** | 0,032 |
-| dev_corto | 0,095 | 0,065 | 0,053 |
-| originales | 0,156 | 0,103 | 0,122 |
-| sintéticos | 0,266 | 0,208 | 0,218 |
+| ECE | original | temperature | Platt | mejora con temperature [IC 95 %] |
+|---|---|---|---|---|
+| dev | 0,056 | 0,029 | 0,032 | 0,027 [−0,005; 0,036] |
+| test | 0,128 | 0,097 | 0,105 | 0,031 [0,014; 0,042] |
+| dev_corto | 0,095 | 0,065 | 0,053 | 0,030 [0,002; 0,047] |
+| originales | 0,156 | 0,103 | 0,122 | 0,053 [−0,042; 0,076] |
+| sintéticos | 0,266 | 0,208 | 0,218 | 0,058 [0,009; 0,075] |
 
-- **Saturación:** el 98,6 % de dev y el 97,2 % de sintéticos tienen `p_fake` por debajo de 0,01 o por encima de 0,99. El AUC no cambia con ninguna transformación, porque es monótona.
-- **Un parámetro basta:** T = 6,14 baja el ECE de dev a la mitad y el Brier de 0,055 a 0,044. El sesgo de Platt (b = −0,28) no aporta: el modelo está sobreconfiado, no descalibrado en nivel.
-- **Mejora en todos los conjuntos, pero no los arregla:** fuera de dev el ECE sigue alto, sobre todo en sintéticos.
-- **Los errores son muy seguros:** la confianza media (|logit|) es 10-16 en los fallos frente a 18-22 en los aciertos. Ninguna reescala global lo corrige.
-- **Sintéticos predice demasiado Fake** (58,3 % con umbral 0 frente al 50 % real), que es un efecto de nivel que un ajuste hecho en dev no puede corregir.
+- **Saturación:** entre el 89 % (originales) y el 99 % (dev) de las noticias tienen `p_fake` por debajo de 0,01 o por encima de 0,99. El AUC no cambia, porque las transformaciones son monótonas.
+- **Temperature scaling (T = 6,14) reduce el ECE en los cinco conjuntos,** pero en dev y en originales la mejora no es concluyente. Platt no aporta una ventaja clara.
+- **Ninguna versión queda bien calibrada fuera de dev.**
+- **El sesgo de nivel cambia de signo:** en test se predice Fake de menos (40,6 % frente al 50 % real) y en sintéticos de más (58,3 %). Un único desplazamiento ajustado en dev no puede corregir los dos.
+- **Los errores son bastante seguros:** el |logit| medio es 10-16 en los fallos y 18-23 en los aciertos.
 
 **Decisiones.**
-- `p_fake` no debe interpretarse como probabilidad. Si hiciera falta una (por ejemplo en una demo), usar `sigmoid(logit_diff / 6,1)`, ajustada en dev, advirtiendo de que fuera de dev sigue sobreconfiada.
+- `p_fake` no debe interpretarse como probabilidad. Para una demo, usar `sigmoid(logit_diff / 6,14)` y avisar de que fuera de dev sigue sobreconfiada.
 - No cambia la configuración congelada.
-- **Pendiente:** *contextual calibration* (Zhao et al., 2021), que necesita GPU; calcular IC del ECE; y añadir test como una columna más del análisis, ya que su evaluación final está hecha.
+- **Pendiente:** *contextual calibration* (Zhao et al., 2021), opcional y con GPU.
 
 ## 11-12-2026 · Estado y plan de exploración
 
 **Estado.**
 - El núcleo del proyecto está completo, congelado y **evaluado en test** (Gemma F1 0,857, AUC 0,951; char-SVM F1 0,649, AUC 0,816).
 - La calibración de probabilidades (tarea H2) está hecha salvo la *contextual calibration*.
+- El diseño 2×2 (tarea H1) está preparado en la rama `feature/Estilo2x2`: material de 70 + 70 noticias de dev y análisis con tests. Falta generar los textos, revisarlos y puntuarlos.
 
 **Plan.** A partir de aquí el objetivo es **explorar técnicas y entender el comportamiento del modelo**, no subir la nota. Las tareas y su reparto están en `doc/tareas_equipo.md`:
 
