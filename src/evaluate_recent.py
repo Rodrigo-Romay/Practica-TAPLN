@@ -1,6 +1,8 @@
-"""Evalúa la configuración congelada en los conjuntos recientes (sinteticos.csv y originales.csv).
+"""Evalúa la configuración congelada en los conjuntos recientes (sinteticos.csv y originales.csv) y en
+dev_reescrito.csv (noticias de dev pasadas por el generador de los sintéticos; ver rewrite_dev.py).
 
   python src/evaluate_recent.py puntuar    # GPU (Kaggle): puntúa con el LLM; reanudable
+  python src/evaluate_recent.py puntuar --solo dev_reescrito   # solo ese conjunto (ahorra GPU)
   python src/evaluate_recent.py evaluar    # local, CPU: LLM frente a char-SVM y frente a dev
 
 No se ajusta nada: modelo, prompt, ejemplos y umbrales salen de results/final/config_final.json, los
@@ -12,6 +14,12 @@ Referencias:
   - dev_corto  : dev recortado a la longitud de los textos sintéticos. Los conjuntos recientes son
                  mucho más cortos que el corpus; sin esta referencia, una caída por longitud se
                  confundiría con una caída por antigüedad.
+Diseño 2×2 (si está dev_reescrito): separa el efecto de reescribir del de la antigüedad.
+                       texto original      reescrito por el generador
+    antiguo (dev)      dev_corto           dev_reescrito
+    reciente           originales          sinteticos
+«Reescribir» cambia el estilo y también quita información (el generador parte de unas 25 palabras), así que
+es el efecto de las dos cosas juntas.
 Control `svm_interno`: AUC de un SVM entrenado y validado dentro del propio conjunto. Si es alto, las
 dos clases se distinguen por tema o estilo y el resultado en ese conjunto dice poco.
 """
@@ -31,8 +39,9 @@ import data_utils as du         # noqa: E402
 import evaluation as ev         # noqa: E402
 import preprocessing as pp      # noqa: E402
 
-SETS = ("sinteticos", "originales")
+SETS = ("sinteticos", "originales", "dev_reescrito")
 SHORT = "dev_corto"
+REWRITTEN = "dev_reescrito"
 EXAMPLE_SEED, EXAMPLE_WORDS = 42, 150   # los del cuaderno 03
 CHECK_N = 10                            # noticias de dev para comprobar que se reproduce la puntuación
 N_BOOT = 2000
@@ -55,15 +64,16 @@ def load_corpus(root: Path) -> tuple:
     return splits, pp.media_regex_from_splits(splits)
 
 
-def load_new(folder: Path) -> dict:
-    """Conjuntos recientes que haya en `folder`."""
+def load_new(folder: Path, only=None) -> dict:
+    """Conjuntos que haya en `folder` (o solo los de `only`)."""
+    names = tuple(only) if only else SETS
     out = {}
-    for name in SETS:
+    for name in names:
         path = Path(folder) / f"{name}.csv"
         if path.exists():
             out[name] = pd.read_csv(path, keep_default_na=False)   # titular vacío = "", no NaN
     if not out:
-        raise FileNotFoundError(f"No hay {' ni '.join(s + '.csv' for s in SETS)} en {folder}")
+        raise FileNotFoundError(f"No hay {' ni '.join(s + '.csv' for s in names)} en {folder}")
     return out
 
 
@@ -102,17 +112,18 @@ def check_reproduction(saved: Path, new: pd.DataFrame) -> bool:
     return ok
 
 
-def cmd_score(root: Path, data: Path, out: Path, short: bool = True, loader=None) -> list:
+def cmd_score(root: Path, data: Path, out: Path, short: bool = True, loader=None,
+              only=None) -> list:
     import experiments as ex
     import llm
     system, _ = load_config(root)
     key = system["clave"]
     splits, media_re = load_corpus(root)
-    sets = load_new(data)
+    sets = load_new(data, only)
     prompt = llm.PROMPTS[system["prompt"]]
     train_in = llm.llm_inputs(splits["train"], media_re)
     examples = llm.select_examples(train_in, system["k"], EXAMPLE_SEED, EXAMPLE_WORDS)
-    if short:
+    if short and not only:   # con `only`, dev_corto ya está puntuado de antes
         n = target_words(sets)
         print(f"{SHORT}: dev recortado a {n} palabras de cuerpo")
         sets = {**sets, SHORT: shorten(splits["dev"], n)}
@@ -198,6 +209,47 @@ def drops(data: dict, ref: str, new: str, n_boot: int = N_BOOT) -> list:
     return rows
 
 
+def two_by_two(data: dict, dev_ids, rewritten: pd.DataFrame, n_boot: int = N_BOOT) -> pd.DataFrame:
+    """Efectos de reescribir y de la antigüedad sobre AUC y F1 Fake, con IC 95 %.
+
+    dev_corto se limita a las noticias que están en dev_reescrito y se remuestrea emparejado con ellas.
+    Un efecto positivo significa que el sistema empeora (al reescribir o al pasar a noticias recientes).
+    """
+    pos = pd.Series(range(len(dev_ids)), index=list(dev_ids)).loc[rewritten["Id_dev"].astype(int)].to_numpy()
+    y, systems = data[SHORT]
+    cells = {"antiguo_original": (y[pos], {s: (sc[pos], t) for s, (sc, t) in systems.items()}, 0),
+             "antiguo_reescrito": (*data[REWRITTEN], 0),   # misma semilla y tamaño = mismas réplicas
+             "reciente_original": (*data["originales"], 1),
+             "reciente_reescrito": (*data["sinteticos"], 2)}
+    if not np.array_equal(cells["antiguo_original"][0], cells["antiguo_reescrito"][0]):
+        raise ValueError("dev_reescrito: las etiquetas no coinciden con las de su noticia de dev")
+    rows = []
+    for system in ("llm", "svm"):
+        if any(system not in c[1] for c in cells.values()):
+            continue
+        point, boot = {}, {}
+        for name, (yy, sysd, seed) in cells.items():
+            score, threshold = sysd[system]
+            pred = ev.decide_threshold(score, threshold)
+            point[name] = ev.evaluate(yy, pred, score)
+            boot[name] = ev._boot_metrics(yy, pred, score, ev._boot_idx(len(yy), n_boot, du.SEED + seed))
+        for metric in ("auc", "f1_fake"):
+            def effects(v):
+                ao, an, ro, rn = (v[c][metric] for c in cells)
+                return {**{c: v[c][metric] for c in cells},
+                        "reescribir (antiguo)": ao - an, "reescribir (reciente)": ro - rn,
+                        "antigüedad (original)": ao - ro, "antigüedad (reescrito)": an - rn,
+                        "reescribir (media)": ((ao - an) + (ro - rn)) / 2,
+                        "antigüedad (media)": ((ao - ro) + (an - rn)) / 2,
+                        "interacción": (ro - rn) - (ao - an)}
+            reps = effects(boot)
+            for name, value in effects(point).items():
+                lo, hi = np.nanpercentile(reps[name], [2.5, 97.5])
+                rows.append({"sistema": system, "metrica": metric, "tipo": "celda" if name in cells else "efecto",
+                             "nombre": name, "valor": value, "inf": lo, "sup": hi})
+    return pd.DataFrame(rows)
+
+
 def cmd_evaluate(root: Path, data_dir: Path, scores_dir: Path) -> tuple:
     system, baseline = load_config(root)
     key = system["clave"]
@@ -240,6 +292,11 @@ def cmd_evaluate(root: Path, data_dir: Path, scores_dir: Path) -> tuple:
     print(metrics[cols].round(3).to_string(index=False, na_rep="-"))
     print("\nCaídas respecto a cada referencia (positivo = peor en el conjunto nuevo):\n")
     print(table.round(3).to_string(index=False))
+    if {REWRITTEN, "sinteticos", "originales"} <= set(new):
+        effects = two_by_two(data, dev["Id"], new[REWRITTEN])
+        effects.to_csv(out / "efectos_2x2.csv", index=False)
+        print("\nDiseño 2×2 (efecto positivo = empeora):\n")
+        print(effects.round(3).to_string(index=False))
     print(f"\nGuardado en {out}")
     return metrics, table
 
@@ -251,12 +308,14 @@ def main(argv=None):
     ap.add_argument("--datos", default=None, help="carpeta con sinteticos.csv y originales.csv")
     ap.add_argument("--salida", default=None, help="carpeta de puntuaciones y tablas")
     ap.add_argument("--sin-dev-corto", action="store_true", help="no puntuar dev recortado (ahorra GPU)")
+    ap.add_argument("--solo", nargs="+", choices=SETS, default=None,
+                    help="puntuar solo estos conjuntos (sin dev recortado)")
     a = ap.parse_args(argv)
     root = Path(a.root) if a.root else du.project_root(Path(__file__).resolve().parent)
     data = Path(a.datos) if a.datos else root / "data" / "recent"
     out = Path(a.salida) if a.salida else root / "results" / "recent"
     if a.paso == "puntuar":
-        cmd_score(root, data, out, short=not a.sin_dev_corto)
+        cmd_score(root, data, out, short=not a.sin_dev_corto, only=a.solo)
     else:
         cmd_evaluate(root, data, out)
 
