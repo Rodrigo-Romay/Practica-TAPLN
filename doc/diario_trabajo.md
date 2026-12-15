@@ -242,18 +242,56 @@ El diario se reconstruye con el historial de commits (`git log --all`) y con las
 - No cambia la configuración congelada.
 - **Pendiente:** *contextual calibration* (Zhao et al., 2021), opcional y con GPU.
 
+## 15-12-2026 · Estilo frente a antigüedad: diseño 2×2 (`src/rewrite_dev.py`, `src/evaluate_recent.py`, rama `feature/Estilo2x2`)
+
+**Contexto.** En sintéticos el AUC del LLM cae 0,18 respecto a `dev_corto`, pero esa caída mezcla *antigüedad* con *estilo neutralizado* por el generador. Para separarlas se pasa por el mismo generador noticias antiguas.
+
+**Qué se hizo.**
+- **Material:** 70 Fake + 70 True de dev, con el titular y el principio del texto (mediana de 24 y 27,5 palabras), con las mismas restricciones de longitud que los sintéticos (sin `*NUMBER*`/URL ni datelines).
+- **Generación** con Qwen3-8B (4 bits) y el mismo prompt para las dos clases, en Kaggle (2×T4): salieron 137 de 140 textos.
+- **Revisión manual:** se excluyeron 7 (5 Fake y 2 True) que no afirmaban el bulo, tenían comentarios del propio modelo o no eran una noticia. Quedaron 64 Fake + 64 True, emparejados con su noticia de dev por `Id_dev`.
+- **Puntuación** con la configuración congelada (`gemma4-31b`, prompt `base`, k = 8, umbral 0). La comprobación con 10 noticias de dev reprodujo las decisiones (10/10, diferencia mediana 0,00).
+- **Análisis** (`evaluate_recent.py evaluar`): cada texto reescrito se compara con su propia noticia de dev (`dev_corto` restringido a esos `Id_dev`). IC 95 % por *bootstrap* pareado. Efecto positivo = empeora. Resultados en `results/recent/efectos_2x2.csv`.
+
+**Descubrimientos.**
+
+| AUC | texto original | texto reescrito |
+|---|---|---|
+| **LLM, antiguo (dev)** | 0,976 [0,952; 0,992] | 0,921 [0,873; 0,961] |
+| **LLM, reciente** | 0,897 [0,787; 0,985] | 0,794 [0,704; 0,873] |
+| char-SVM, antiguo | 0,763 | 0,533 |
+| char-SVM, reciente | 0,616 | 0,604 |
+
+| Efecto en el AUC del LLM | valor [IC 95 %] |
+|---|---|
+| Reescribir (media de las dos antigüedades) | 0,079 [0,005; 0,145] |
+| Antigüedad (media de los dos estilos) | 0,103 [0,036; 0,178] |
+| Antigüedad con texto original | 0,079 [−0,011; 0,188] |
+| Antigüedad con texto reescrito | 0,127 [0,036; 0,224] |
+| Interacción | 0,048 [−0,097; 0,177] |
+
+- **Los dos efectos existen en el LLM.** Reescribir cuesta unos 0,08 de AUC y la antigüedad unos 0,10, ambos con IC que no incluyen 0, pero con IC que se solapan: no se puede decir cuál pesa más. La interacción no es concluyente.
+- **La caída en recientes no es solo estilo.** Con texto reescrito (mismo estilo en antiguo y reciente) sigue habiendo una caída de 0,127 [0,036; 0,224] por antigüedad. Esto matiza la lectura de la prueba de memorización, que apuntaba más al estilo.
+- **Reescribir sesga la decisión:** con texto reescrito el LLM marca Fake el 67 % (real: 50 %), con recall 0,94 y precisión 0,70 (26 falsos positivos), y el F1 pasa de 0,896 a 0,800. El AUC cae menos (0,055) que el F1, así que parte de la pérdida es de umbral y no de ordenación.
+- **El char-SVM se hunde al reescribir en dev** (AUC 0,763 → 0,533, efecto 0,229 [0,122; 0,334]): se apoyaba en señales de estilo que el generador borra. Su `svm_interno` en `dev_reescrito` es 0,55, así que el conjunto **no** separa las clases por tema o estilo, a diferencia de sintéticos (0,83).
+- **El LLM sigue por encima del SVM** también con texto reescrito (AUC 0,921 frente a 0,533 en antiguo).
+
+**Decisiones.**
+- Lectura: el rendimiento en dev está algo inflado tanto por el estilo del corpus como por su antigüedad, y el LLM conserva un AUC de 0,79-0,92 con noticias reescritas y recientes. La configuración congelada no se modifica.
+- **Limitaciones:** (1) «reescribir» mezcla neutralizar el estilo con perder información, porque el generador parte de unas 25 palabras; el efecto mide las dos cosas juntas. (2) Las celdas recientes son otras noticias (originales 44, sintéticos 108) y su tema (bulos políticos o electorales) difiere del de dev: la antigüedad va mezclada con el tema. (3) Las muestras son pequeñas y los IC anchos. (4) El generador (Qwen3-8B, 4 bits) introduce algunas alucinaciones en los textos, que no cambian la etiqueta.
+
 ## 11-12-2026 · Estado y plan de exploración
 
 **Estado.**
 - El núcleo del proyecto está completo, congelado y **evaluado en test** (Gemma F1 0,857, AUC 0,951; char-SVM F1 0,649, AUC 0,816).
 - La calibración de probabilidades (tarea H2) está hecha salvo la *contextual calibration*.
-- El diseño 2×2 (tarea H1) está preparado en la rama `feature/Estilo2x2`: material de 70 + 70 noticias de dev y análisis con tests. Falta generar los textos, revisarlos y puntuarlos.
+- El diseño 2×2 (tarea H1) está hecho y analizado en la rama `feature/Estilo2x2` (entrada del 15-12).
 
 **Plan.** A partir de aquí el objetivo es **explorar técnicas y entender el comportamiento del modelo**, no subir la nota. Las tareas y su reparto están en `doc/tareas_equipo.md`:
 
 | Quién | Tareas |
 |---|---|
-| Hugo | ✅ Evaluación final; ✅ calibración (ECE, *temperature scaling*); pendiente: estilo frente a antigüedad (2×2) y *contextual calibration* |
+| Hugo | ✅ Evaluación final; ✅ calibración (ECE, *temperature scaling*); ✅ estilo frente a antigüedad (2×2); pendiente: *contextual calibration* |
 | Rodrigo | Memorización con un modelo de la familia Gemma, cruzada con los aciertos del clasificador; sensibilidad a la selección y el orden de los ejemplos few-shot |
 | Brais | Fine-tuning de un encoder en español (BETO o MarIA); sondas lineales sobre estados ocultos y embeddings |
 | Opcional | RAG con verificadores (*claim retrieval*); mini app o API de demostración |
