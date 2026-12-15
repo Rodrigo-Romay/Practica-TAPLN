@@ -95,14 +95,14 @@ def write_sheet(df, path):
     df.to_csv(path, sep=";", index=False, encoding="utf-8-sig")
 
 
-def write_dataset(rows, path):
-    """Mezcla, numera y guarda un conjunto con las columnas del corpus; informa del equilibrio."""
+def write_dataset(rows, path, extra=()):
+    """Mezcla, numera y guarda un conjunto con las columnas del corpus (más `extra`); informa del equilibrio."""
     out = pd.DataFrame(rows).sample(frac=1, random_state=SEED).reset_index(drop=True)
     out["Id"] = range(1, len(out) + 1)
     out["Topic"] = ""
     path = Path(path)
     path.parent.mkdir(parents=True, exist_ok=True)
-    out[CORPUS_COLS].to_csv(path, index=False, encoding="utf-8")
+    out[CORPUS_COLS + list(extra)].to_csv(path, index=False, encoding="utf-8")
     print(f"\n{len(out)} textos -> {path}")
     summary = out.assign(palabras=out["Text"].map(n_words)).groupby("Category")["palabras"].agg(["count", "median"])
     print(summary.to_string())
@@ -297,7 +297,8 @@ def cmd_final(a):
         raise SystemExit("Hace falta al menos un texto aprobado (revisado=si) de cada clase.")
     ok["label"] = (ok["Category"] == "Fake").astype(int)
     parts = [ok[ok["Category"] == c].sample(n, random_state=SEED) for c in ("Fake", "True")]
-    write_dataset(pd.concat(parts).to_dict("records"), a.out or RECENT / "sinteticos.csv")
+    extra = [c for c in ("Id_dev",) if c in ok]   # dev reescrito: permite emparejarlo con su noticia de dev
+    write_dataset(pd.concat(parts).to_dict("records"), a.out or RECENT / "sinteticos.csv", extra)
 
 
 def main(argv=None):
