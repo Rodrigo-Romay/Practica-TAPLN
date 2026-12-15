@@ -299,7 +299,36 @@ El diario se reconstruye con el historial de commits (`git log --all`) y con las
 - No se modifica la configuración congelada.
 - Lectura: la subida de falsos positivos no se debe al estilo vago, sino a que el reescrito de una noticia verdadera puede **dejar de ser verdadero** (el generador inventa o cambia datos), de modo que `dev_reescrito` tiene algo de ruido de etiqueta en la clase True. Esto es otra limitación del 2×2 y una razón más para no sobreinterpretar el efecto de «reescribir».
 - **Limitaciones:** la lectura de los 18 casos la hizo quien analizaba y sabía qué predijo el modelo, así que puede estar sesgada y conviene que la confirme otra persona. 18 casos son pocos, y los rasgos son proxies sencillos.
-- **Pendiente:** una revisión ciega de los 128 textos reescritos buscando datos inventados (por una persona o por otro modelo), para saber cuánto ruido de etiqueta hay de verdad.
+- **Pendiente (hecho en la entrada siguiente):** una revisión de los 128 textos reescritos buscando datos inventados, para saber cuánto ruido de etiqueta hay de verdad.
+
+## 15-12-2026 · Revisión de los 128 reescritos: ¿cuánto ruido de etiqueta hay? (`src/analisis_reescrito.py`, rama `feature/RevisionCiega`)
+
+**Qué se hizo.** Se leyeron los 128 textos de `dev_reescrito` junto a su material, en orden aleatorio y **sin ver la clase ni la predicción del LLM**, y se anotó un veredicto por texto (`results/recent/revision_ciega_reescrito.csv`). Solo después se cruzó con la clase y la decisión de Gemma. Los veredictos son:
+- **fiel:** cuenta lo mismo que el material;
+- **relleno:** añade «no se detalla…» o comentarios del propio generador;
+- **inv_leve:** añade un dato plausible que no estaba;
+- **inv_grave:** inventa o cambia un dato, o pierde la afirmación del material (por ejemplo, cambia quién habla o quién es el candidato).
+
+**Descubrimientos.**
+
+| Veredicto | True (n) | True: % predicho Fake | Fake (n) |
+|---|---|---|---|
+| fiel | 35 | 29 % | 27 |
+| relleno | 9 | 67 % | 14 |
+| inv_leve | 14 | 36 % | 17 |
+| inv_grave | 6 | 83 % | 6 |
+
+- **Solo el 48 % de los reescritos es fiel** (62 de 128). Un 9 % tiene datos graves inventados o cambiados, y es igual en las dos clases (6 y 6), así que no sesga una clase frente a la otra.
+- **Hay ruido de etiqueta real en True.** Con un dato grave inventado, 5 de 6 se predicen Fake (frente a 10 de 35 en los fieles, p = 0,018). De los 18 casos nuevos de falso positivo, 5 son de este tipo.
+- **Matiz sobre la entrada anterior:** el relleno explícito («no se especifican los hechos») sí se asocia a más Fake en los True (6 de 9 frente a 10 de 35, p = 0,053), aunque la medida automática por palabras no lo captaba. La hipótesis de la vaguedad no queda del todo descartada, pero con 9 textos no es concluyente.
+- **No todo es ruido:** los True **fieles** también suben, de un 11 % a un 29 % predichos Fake (mediana de margen +1,5). Reescribir sesga algo la decisión aunque el texto sea correcto.
+- **El efecto sobre el AUC apenas depende de este ruido:** quitando los 12 con dato grave, el AUC reescrito pasa de 0,921 a 0,934 (con dev_corto en 0,972), es decir, una caída de 0,038 en lugar de 0,055. Quitando también los de dato leve (85 textos) la caída es 0,045. Es una sensibilidad descriptiva: quitar casos por haber sido marcados es una selección, no una corrección.
+- **Una Fake pierde el bulo:** el texto de Id_dev 38 («La procrastinación será ilegal») acabó afirmando solo que es una «epidemia» y debió excluirse en la revisión anterior; también hay ruido en Fake, aunque no cambia la predicción.
+
+**Decisiones.**
+- El efecto de «reescribir» sobre el AUC en el 2×2 se mantiene como está, con la salvedad de que una parte pequeña (≈ 0,01-0,02 de AUC) puede venir de datos inventados.
+- No se rehace `dev_reescrito`. Si se quisiera una versión limpia, habría que quitar los 12 de dato grave y volver a puntuar.
+- **Limitaciones:** (1) no es una revisión totalmente ciega, porque quien la hizo había visto antes 18 de estos textos con su predicción; en ellos el veredicto coincide con la codificación previa (16 de 18), pero esa coincidencia no es independiente. (2) Un solo anotador y categorías subjetivas, sobre todo entre `inv_leve` y `fiel`. (3) Muestras pequeñas en cada celda. Conviene que una segunda persona del equipo repita la revisión sin ver los resultados.
 
 ## 11-12-2026 · Estado y plan de exploración
 

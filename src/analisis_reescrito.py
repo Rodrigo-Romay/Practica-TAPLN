@@ -18,7 +18,8 @@ from pathlib import Path
 
 import numpy as np
 import pandas as pd
-from scipy.stats import binomtest, spearmanr
+from scipy.stats import binomtest, fisher_exact, spearmanr
+from sklearn.metrics import roc_auc_score
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import data_utils as du  # noqa: E402
@@ -102,6 +103,47 @@ def feature_association(table: pd.DataFrame) -> pd.DataFrame:
     return pd.DataFrame(rows)
 
 
+VERDICTS = ("fiel", "relleno", "inv_leve", "inv_grave")
+
+
+def review_by_verdict(table: pd.DataFrame, review: pd.DataFrame) -> pd.DataFrame:
+    """Revisión manual de los reescritos (veredicto por texto) frente a la decisión del LLM, por clase.
+
+    Veredictos: fiel; relleno (añade «no se detalla…» o similar); inv_leve (añade un dato plausible);
+    inv_grave (inventa o cambia un dato, o pierde la afirmación del material).
+    """
+    t = table.merge(review[["Id_dev", "veredicto"]], on="Id_dev", validate="one_to_one")
+    t["pred_fake"], t["pred_fake_antes"] = (t["m_rew"] > 0).astype(float), (t["m_corto"] > 0).astype(float)
+    rows = []
+    for label, name in ((0, "True"), (1, "Fake")):
+        for verdict in VERDICTS:
+            s = t[(t["label"] == label) & (t["veredicto"] == verdict)]
+            if len(s):
+                rows.append({"clase": name, "veredicto": verdict, "n": len(s), "pred_fake": s["pred_fake"].mean(),
+                             "pred_fake_antes": s["pred_fake_antes"].mean(), "mediana_delta": s["delta"].median()})
+    return pd.DataFrame(rows)
+
+
+def fisher_pred_fake(table: pd.DataFrame, review: pd.DataFrame, label: int, verdict: str, ref: str = "fiel") -> float:
+    """p exacto (Fisher) de que `verdict` se prediga Fake distinto que `ref`, dentro de una clase."""
+    t = table.merge(review[["Id_dev", "veredicto"]], on="Id_dev")
+    t = t[t["label"] == label]
+    a, b = t[t["veredicto"] == verdict], t[t["veredicto"] == ref]
+    pa, pb = int((a["m_rew"] > 0).sum()), int((b["m_rew"] > 0).sum())
+    return float(fisher_exact([[pa, len(a) - pa], [pb, len(b) - pb]]).pvalue)
+
+
+def auc_without(table: pd.DataFrame, review: pd.DataFrame, drop) -> dict:
+    """AUC del LLM antes (dev_corto) y después de reescribir, quitando los textos con esos veredictos.
+
+    Es una sensibilidad descriptiva: quitar casos por haber sido marcados es una selección, no una corrección.
+    """
+    t = table.merge(review[["Id_dev", "veredicto"]], on="Id_dev")
+    t = t[~t["veredicto"].isin(list(drop))]
+    return {"n": len(t), "auc_antes": float(roc_auc_score(t["label"], t["m_corto"])),
+            "auc_reescrito": float(roc_auc_score(t["label"], t["m_rew"]))}
+
+
 def find_latest(folder: Path, pattern: str) -> Path:
     files = sorted(Path(folder).glob(pattern), key=lambda p: p.stat().st_mtime, reverse=True)
     if not files:
@@ -114,6 +156,8 @@ def main(argv=None):
     ap = argparse.ArgumentParser(description="Errores de dev_reescrito: rasgos y cambio de margen.")
     ap.add_argument("--recent", default=str(root / "results" / "recent"))
     ap.add_argument("--rewritten", default=str(root / "data" / "recent" / "dev_reescrito.csv"))
+    ap.add_argument("--revision", default=str(root / "results" / "recent" / "revision_ciega_reescrito.csv"),
+                    help="veredicto manual por texto reescrito (se omite si no existe)")
     a = ap.parse_args(argv)
     folder = Path(a.recent)
     table = build_table(pd.read_csv(a.rewritten),
@@ -128,6 +172,16 @@ def main(argv=None):
     print(shift.round(3).to_string(index=False))
     print("\nRasgos con p < 0,10 (exploratorio, sin corregir):\n")
     print(assoc[assoc["p"] < 0.10].round(3).to_string(index=False))
+    if Path(a.revision).exists():
+        review = pd.read_csv(a.revision)
+        by = review_by_verdict(table, review)
+        by.to_csv(folder / "analisis_reescrito_revision.csv", index=False)
+        print("\nRevisión manual frente a la decisión del LLM:\n")
+        print(by.round(3).to_string(index=False))
+        for verdict in ("relleno", "inv_grave"):
+            print(f"True, {verdict} frente a fiel: p exacto = {fisher_pred_fake(table, review, 0, verdict):.3f}")
+        for drop in ((), ("inv_grave",), ("inv_grave", "inv_leve")):
+            print(f"AUC quitando {list(drop) or 'nada'}:", {k: round(v, 3) for k, v in auc_without(table, review, drop).items()})
     print(f"\nGuardado en {folder}")
 
 
