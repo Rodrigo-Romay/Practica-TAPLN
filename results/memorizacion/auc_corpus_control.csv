@@ -1,0 +1,16 @@
+corpus,medida,n_corpus,n_control,auc
+test,mink,200,200,0.51945
+test,nll,200,200,0.501625
+test,zlib_ratio,200,200,0.475025
+test,tok_match,200,200,0.5094125
+test,prefix_match,200,200,0.4950375
+dev,mink,290,200,0.3596896551724138
+dev,nll,290,200,0.3598448275862069
+dev,zlib_ratio,290,200,0.3086379310344828
+dev,tok_match,290,200,0.4837241379310345
+dev,prefix_match,290,200,0.5014827586206897
+dev sin marcadores,mink,60,200,0.35924999999999996
+dev sin marcadores,nll,60,200,0.30166666666666664
+dev sin marcadores,zlib_ratio,60,200,0.174
+dev sin marcadores,tok_match,60,200,0.4164583333333333
+dev sin marcadores,prefix_match,60,200,0.46820833333333334
