@@ -299,7 +299,68 @@ El diario se reconstruye con el historial de commits (`git log --all`) y con las
 - No se modifica la configuración congelada.
 - Lectura: la subida de falsos positivos no se debe al estilo vago, sino a que el reescrito de una noticia verdadera puede **dejar de ser verdadero** (el generador inventa o cambia datos), de modo que `dev_reescrito` tiene algo de ruido de etiqueta en la clase True. Esto es otra limitación del 2×2 y una razón más para no sobreinterpretar el efecto de «reescribir».
 - **Limitaciones:** la lectura de los 18 casos la hizo quien analizaba y sabía qué predijo el modelo, así que puede estar sesgada y conviene que la confirme otra persona. 18 casos son pocos, y los rasgos son proxies sencillos.
-- **Pendiente:** una revisión ciega de los 128 textos reescritos buscando datos inventados (por una persona o por otro modelo), para saber cuánto ruido de etiqueta hay de verdad.
+- **Pendiente (hecho en la entrada siguiente):** una revisión de los 128 textos reescritos buscando datos inventados, para saber cuánto ruido de etiqueta hay de verdad.
+
+## 15-12-2026 · Revisión de los 128 reescritos: ¿cuánto ruido de etiqueta hay? (`src/analisis_reescrito.py`, rama `feature/RevisionCiega`)
+
+**Qué se hizo.** Se leyeron los 128 textos de `dev_reescrito` junto a su material, en orden aleatorio y **sin ver la clase ni la predicción del LLM**, y se anotó un veredicto por texto (`results/recent/revision_ciega_reescrito.csv`). Solo después se cruzó con la clase y la decisión de Gemma. Los veredictos son:
+- **fiel:** cuenta lo mismo que el material;
+- **relleno:** añade «no se detalla…» o comentarios del propio generador;
+- **inv_leve:** añade un dato plausible que no estaba;
+- **inv_grave:** inventa o cambia un dato, o pierde la afirmación del material (por ejemplo, cambia quién habla o quién es el candidato).
+
+**Descubrimientos.**
+
+| Veredicto | True (n) | True: % predicho Fake | Fake (n) |
+|---|---|---|---|
+| fiel | 35 | 29 % | 27 |
+| relleno | 9 | 67 % | 14 |
+| inv_leve | 14 | 36 % | 17 |
+| inv_grave | 6 | 83 % | 6 |
+
+- **Solo el 48 % de los reescritos es fiel** (62 de 128). Un 9 % tiene datos graves inventados o cambiados, y es igual en las dos clases (6 y 6), así que no sesga una clase frente a la otra.
+- **Hay ruido de etiqueta real en True.** Con un dato grave inventado, 5 de 6 se predicen Fake (frente a 10 de 35 en los fieles, p = 0,018). De los 18 casos nuevos de falso positivo, 5 son de este tipo.
+- **Matiz sobre la entrada anterior:** el relleno explícito («no se especifican los hechos») sí se asocia a más Fake en los True (6 de 9 frente a 10 de 35, p = 0,053), aunque la medida automática por palabras no lo captaba. La hipótesis de la vaguedad no queda del todo descartada, pero con 9 textos no es concluyente.
+- **No todo es ruido:** los True **fieles** también suben, de un 11 % a un 29 % predichos Fake (mediana de margen +1,5). Reescribir sesga algo la decisión aunque el texto sea correcto.
+- **El efecto sobre el AUC apenas depende de este ruido:** quitando los 12 con dato grave, el AUC reescrito pasa de 0,921 a 0,934 (con dev_corto en 0,972), es decir, una caída de 0,038 en lugar de 0,055. Quitando también los de dato leve (85 textos) la caída es 0,045. Es una sensibilidad descriptiva: quitar casos por haber sido marcados es una selección, no una corrección.
+- **Una Fake pierde el bulo:** el texto de Id_dev 38 («La procrastinación será ilegal») acabó afirmando solo que es una «epidemia» y debió excluirse en la revisión anterior; también hay ruido en Fake, aunque no cambia la predicción.
+
+**Decisiones.**
+- El efecto de «reescribir» sobre el AUC en el 2×2 se mantiene como está, con la salvedad de que una parte pequeña (≈ 0,01-0,02 de AUC) puede venir de datos inventados.
+- No se rehace `dev_reescrito`. Si se quisiera una versión limpia, habría que quitar los 12 de dato grave y volver a puntuar.
+- **Limitaciones:** (1) no es una revisión totalmente ciega, porque quien la hizo había visto antes 18 de estos textos con su predicción; en ellos el veredicto coincide con la codificación previa (16 de 18), pero esa coincidencia no es independiente. (2) Un solo anotador y categorías subjetivas, sobre todo entre `inv_leve` y `fiel`. (3) Muestras pequeñas en cada celda. Conviene que una segunda persona del equipo repita la revisión sin ver los resultados.
+
+## 15-12-2026 · ¿Se complementan los modelos? (`src/complementariedad.py`, rama `feature/Complementariedad`)
+
+**Qué se hizo.** Solo dev y puntuaciones ya guardadas (CPU, sin test). Se compararon cinco modelos con el mismo prompt `base` y sin ejemplos (Gemma 4 de 31B, Qwen3 de 27B, Gemma 3 de 12B, Llama 3.1 de 8B y Qwen3 de 8B) y las dos mejores configuraciones con ejemplos (Gemma 4 congelada y Qwen3 de 27B con prompt detallado, k = 8). Decisión con umbral 0.
+
+**Descubrimientos.**
+- **Los errores no se complementan, se comparten.** La correlación (phi) entre los errores de los modelos zero-shot va de 0,20 a 0,54. Si cada modelo fallara con independencia, esperaríamos 4,7 noticias que fallen 3 o más de los 5 modelos y hay **24**; fallan los 5 a la vez **5 noticias** (esperadas: casi 0).
+
+| Noticias que fallan k de 5 modelos | 0 | 1 | 2 | 3 | 4 | 5 |
+|---|---|---|---|---|---|---|
+| observadas | 185 | 60 | 21 | 12 | 7 | 5 |
+| esperadas si fueran independientes | 141 | 111 | 33 | 4 | 0,3 | 0 |
+
+- **El ensemble no mejora al sistema congelado** (media de logits tipificados, IC por *bootstrap* pareado):
+
+| Ensemble menos `gemma4_k8` | ΔAUC [IC 95 %] | ΔF1 [IC 95 %] |
+|---|---|---|
+| `gemma4_k8` + `qwen27_k8` | +0,001 [−0,001; 0,004] | +0,010 [−0,005; 0,027] |
+| 3 mejores zero-shot | −0,009 [−0,017; −0,002] | −0,002 [−0,028; 0,021] |
+| 5 zero-shot | −0,017 [−0,033; −0,004] | −0,015 [−0,044; 0,012] |
+
+  Añadir modelos más flojos **empeora** el AUC. Con los dos mejores, la ganancia no es distinguible de cero.
+- **Con 24 noticias difíciles compartidas, el tope en dev está cerca.** Si siempre eligiéramos al modelo acertado, solo fallarían 5 de 290 (98,3 %), pero eso no es alcanzable sin saber cuál acierta.
+- **El desacuerdo avisa de la duda, pero la propia confianza del modelo avisa mejor.** Cuando los 5 zero-shot coinciden (190 noticias), el sistema congelado acierta el 97,9 %; si discrepan (100), el 88,0 %. En cambio, en la mitad de noticias donde Gemma 4 tiene mayor |logit| acierta el **100 %**, y en la otra mitad el 89 %. Esta es la base de la predicción selectiva.
+- **Qué noticias son las difíciles.** De las 24 que fallan 3 o más modelos, 12 son True y 12 Fake, y no se concentran en un tema (7 son de política frente al 33 % de dev). Al leer las 12 que fallan 4 o 5 modelos, varias parecen tener una **etiqueta discutible**, aunque es un juicio mío sin verificar: Id 24 es un titular absurdo («Francia contra Bélgica en los premios Nobel de literatura») sobre una noticia de fútbol etiquetada True; Id 107 es un artículo explicativo sobre una disputa fiscal etiquetado Fake; Id 61 cuenta que unos vecinos rechazan un campo solar (también etiquetado Fake).
+- **Nota aparte:** el Id 78 (Fake) tiene letras cirílicas camufladas entre las latinas, y Gemma 4 lo da por verdadero. Hay 7 casos en train y 2 en dev, todos Fake, y ninguno en test: son pocos, pero es un truco de formato que conviene tener en cuenta.
+
+**Decisiones.**
+- No se adopta ningún ensemble: la configuración congelada no cambia.
+- Lectura: el error que queda en dev no es de «poca diversidad de modelos», sino de noticias difíciles para todos, y parte puede ser **ruido de etiqueta del corpus**. Más modelos no lo arreglan.
+- **Limitaciones:** (1) es dev, donde se eligió la configuración, así que el 94,5 % del sistema congelado es optimista; (2) los modelos zero-shot difieren en tamaño y precisión numérica (Gemma 3 en float32, Llama con p_formato 0,969), y los pilotos no usan los mismos ejemplos que las configuraciones finales; (3) la tipificación de logits usa la media y la desviación de dev; (4) la comparación con «independientes» es un punto de referencia sencillo: las noticias difíciles lo son para todos, que es justo lo que se observa.
+- **Pendiente:** que una segunda persona revise las 24 noticias difíciles (`results/llm/complementariedad_dificiles.csv`) para saber cuántas tienen una etiqueta dudosa.
 
 ## 11-12-2026 · Estado y plan de exploración
 
