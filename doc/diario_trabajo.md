@@ -255,3 +255,33 @@ El diario se reconstruye con el historial de commits (`git log --all`) y con las
 | Rodrigo | Memorización con un modelo de la familia Gemma, cruzada con los aciertos del clasificador; sensibilidad a la selección y el orden de los ejemplos few-shot |
 | Brais | Fine-tuning de un encoder en español (BETO o MarIA); sondas lineales sobre estados ocultos y embeddings |
 | Opcional | RAG con verificadores (*claim retrieval*); mini app o API de demostración |
+
+## 15-12-2026 · Memorización y conocimiento del hecho con Gemma (`notebooks/10_memorizacion_gemma.ipynb`, rama `feature/Memorizacion`)
+
+**Contexto.** Continuación del 23-11 (tarea R1). La prueba con Qwen3-8B tenía dos limitaciones: el modelo no era el clasificador y solo medía memorización literal, no si el modelo conoce los hechos.
+
+**Qué se hizo.** Todo con el clasificador congelado, `gemma4-31b` (4 bits), en Kaggle con 2×T4 (unas 3 h 20 min). Corte de entrenamiento de Gemma 4: enero de 2025, así que el control (sept.-nov. de 2026) es válido.
+- **A. Memorización literal** (`src/memorization.py`, ahora reanudable y con `n_marcadores`): Min-K% Prob, NLL, zlib y continuación greedy sobre dev entero (291), 200 noticias de test y 200 noticias reales recientes como control.
+- **B. Conocimiento del hecho** (`src/conocimiento.py`, nuevo): con solo el titular (o la primera frase si no hay), dos preguntas de respuesta Sí/No, leídas como log P(Sí) − log P(No): «¿Conocías este hecho?» y «Según lo que sabes, ¿ocurrió esto?». Se aplicaron a dev, test, control, originales y sintéticos. `p_formato` ≥ 0,996 en todas: el modelo siempre responde Sí o No.
+- **C. Cruce con el clasificador** (`src/analisis_memorizacion.py`, nuevo): Spearman (también parcial por `n_marcadores` y por clase) entre cada medida de reconocimiento y el margen del clasificador en dev, y AUC del clasificador por cuartiles.
+- Resultados en `results/memorizacion/`.
+
+**Descubrimientos.**
+
+| Medida | AUC |
+|---|---|
+| Min-K, test frente a control | 0,519 |
+| tok_match / prefix_match / zlib, test frente a control | 0,509 / 0,495 / 0,475 |
+| Familiaridad, True del corpus frente a control (dev / test) | 0,651 / 0,683 |
+| «¿Ocurrió esto?» con solo el titular: dev / test / originales / sintéticos | 0,841 / 0,786 / 0,727 / 0,595 |
+| Clasificador con la noticia entera (referencia) | 0,988 / 0,951 / 0,897 / 0,794 |
+
+- **No hay memorización literal**, igual que con Qwen3-8B. Dev sale incluso por debajo de 0,5 (más raro que el control por los marcadores y el formato crudo), así que la comparación válida es test.
+- **Hay algo de conocimiento de los hechos:** dice conocer el 20-23 % de los titulares del corpus frente al 9,5 % del control y el 2,3 % de originales. Parte puede ser registro (medios mexicanos, 2018-2021).
+- **El titular solo ya clasifica bastante**, pero sobre todo por estilo: en originales, que el modelo no puede conocer, sigue en 0,727. Lo atribuible al conocimiento es como mucho la diferencia con el corpus (≈ 0,06-0,11).
+- **Cruce en dev:** las medidas literales no se relacionan con el margen (ρ ≈ 0) y el AUC por cuartiles de Min-K es plano (0,995 / 0,990 / 0,974 / 0,990). La familiaridad sí: ρ = +0,42 en True y −0,27 en Fake. `sabe` (el titular apunta a la respuesta correcta) tiene ρ = 0,49. Aun así, en el cuartil donde el titular engaña al modelo el clasificador mantiene **AUC 0,984 y 90 % de exactitud** (frente a 1,000 y 98,6 % en Q4).
+
+**Decisiones.**
+- El 0,988 de dev **no se debe a memorización literal** y solo en pequeña parte al conocimiento de los hechos: el clasificador sigue en ≈ 0,98 donde menos conoce. La caída en los conjuntos recientes encaja mejor con el cambio de estilo y distribución, lo que da más peso a la tarea 2×2 de estilo frente a antigüedad.
+- No cambia la configuración congelada.
+- **Limitaciones:** control solo de medios españoles; cuartiles de unas 72 noticias con AUC cerca de 1 (IC anchos); la pregunta mide lo que el modelo *dice* saber.
