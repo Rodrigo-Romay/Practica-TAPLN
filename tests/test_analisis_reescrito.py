@@ -59,3 +59,28 @@ def test_asociacion_ignora_rasgos_constantes():
     t["digitos"] = 0                                          # constante: no se puede calcular Spearman
     out = ar.feature_association(t)
     assert "digitos" not in set(out["rasgo"]) and len(out) == 2 * 2 * (len(ar.FEATURES) - 1)
+
+
+def _revision():
+    return pd.DataFrame({"Id_dev": [10, 20, 30, 40], "veredicto": ["inv_grave", "fiel", "fiel", "relleno"]})
+
+
+def test_revision_por_veredicto():
+    out = ar.review_by_verdict(ar.build_table(*_datos()), _revision())
+    row = out[(out["clase"] == "True") & (out["veredicto"] == "inv_grave")].iloc[0]
+    assert row["n"] == 1 and row["pred_fake"] == 1 and row["pred_fake_antes"] == 0
+    assert set(out["veredicto"]) == {"inv_grave", "fiel", "relleno"}
+
+
+def test_auc_quitando_veredictos():
+    t = ar.build_table(*_datos())
+    all_ = ar.auc_without(t, _revision(), ())
+    assert all_["n"] == 4 and all_["auc_antes"] == 1.0
+    sin = ar.auc_without(t, _revision(), ("inv_grave",))
+    assert sin["n"] == 3 and sin["auc_reescrito"] == 1.0
+
+
+def test_fisher_devuelve_probabilidad():
+    t = ar.build_table(*_datos())
+    p = ar.fisher_pred_fake(t, _revision(), 1, "relleno")
+    assert 0.0 <= p <= 1.0
