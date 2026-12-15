@@ -247,4 +247,7 @@ results/llm/*
 
 results/rag/*.npy
 
+# Memorización y conocimiento con Gemma (cuestan GPU de Kaggle; el notebook 10 los reutiliza)
+!results/memorizacion/
+
 !results/final/
