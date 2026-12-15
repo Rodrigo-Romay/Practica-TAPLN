@@ -218,3 +218,36 @@ __marimo__/
 
 # Streamlit
 .streamlit/secrets.toml
+
+# Data (se ignora el contenido, se mantiene la carpeta)
+data/*
+!data/.gitkeep
+# Los datos originales (~2 MB) sí se versionan; data/processed se regenera con src/process_data.py
+!data/raw/
+!data/raw/*.xlsx
+
+# Documentación local (se ignora el contenido, se mantiene la carpeta)
+doc/*
+!doc/.gitkeep
+
+# Resultados (se ignora el contenido, se mantiene la carpeta): se regeneran ejecutando los notebooks
+results/*
+!results/.gitkeep
+# Excepción: los grupos de train para GroupKFold los necesita src/data_utils.group_ids (regenerables con 01_eda.ipynb)
+!results/eda/
+results/eda/*
+!results/eda/10_train_grupos.csv
+# Excepción: salidas del piloto LLM (cuestan GPU de Kaggle; el notebook 03 las reutiliza)
+!results/llm/
+results/llm/*
+!results/llm/*.csv
+
+# Resultados del RAG (índice y evidencias recuperadas)
+!results/rag/
+
+results/rag/*.npy
+
+# Memorización y conocimiento con Gemma (cuestan GPU de Kaggle; el notebook 10 los reutiliza)
+!results/memorizacion/
+
+!results/final/

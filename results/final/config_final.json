@@ -1,0 +1,30 @@
+{
+  "fecha": "2026-11-18",
+  "elegido_con": "06_calibracion: solo dev y leave-topic-out; test sin etiquetas",
+  "frac_rango": 0.5,
+  "sistemas": [
+    {
+      "clave": "gemma4-31b",
+      "papel": "principal",
+      "modo": "fewshot_fijo",
+      "prompt": "base",
+      "k": 8,
+      "umbral": 0.0
+    }
+  ],
+  "baseline": {
+    "nombre": "tfidf-char-svm",
+    "kind": "char",
+    "clf": "svm",
+    "umbral": 0.0
+  },
+  "ensemble": {
+    "adoptado": false,
+    "w_svm": 0.0,
+    "sd": {
+      "llm": 22.317067946668143,
+      "svm": 0.483126314108958
+    }
+  },
+  "embedder": "BAAI/bge-m3"
+}

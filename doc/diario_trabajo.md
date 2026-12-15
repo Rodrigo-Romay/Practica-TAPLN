@@ -1,0 +1,327 @@
+# Diario de trabajo
+
+Proyecto: detección de noticias falsas en español con el corpus FakeDeS (IberLEF). Equipo: Hugo Toja, Rodrigo Romay y Brais Fojo.
+Métrica oficial: F1 de la clase Fake. El mejor sistema de la competición sacó 0,7666.
+
+El diario se reconstruye con el historial de commits (`git log --all`) y con las notas de trabajo de cada sesión. Cada entrada sigue el mismo formato: qué se hizo, descubrimientos, decisiones y qué quedó pendiente.
+
+## 14-10-2026/22-10-2026 · Arranque, estructura y procesado inicial (ramas `feature/EstructuraProyecto` y `feature/InitialDataProcessing`)
+
+**Qué se hizo.**
+- Rodrigo creó el repositorio el 14-10.
+- Se fijó la estructura de carpetas (`data/`, `doc/`, `notebooks/`, `results/`, `src/`), el `.gitignore` y `requirements.txt`.
+- `src/process_data.py` convierte los `.xlsx` originales (`data/raw/`) en CSV homogéneos (`data/processed/train|dev|test.csv`).
+
+**Decisiones.**
+- Flujo de ramas: `feature/<tarea>` → `develop` → `main`, con *merge* `--no-ff`.
+- `data/` (salvo `raw/`), `doc/` y la mayoría de `results/` no se versionan.
+
+## 21-10-2026/28-10-2026 · Análisis exploratorio del corpus (`notebooks/01_eda.ipynb`, rama `feature/EDA`)
+
+**Qué se hizo.** Análisis exploratorio completo de FakeDeS con 12 secciones (carga, temas, fuentes, longitud, titulares vacíos, fugas léxicas, estilo, términos discriminativos, cambio de dominio, pares por evento, prueba de control, conclusiones). Código reutilizable en `src/eda_utils.py`; figuras en `results/figures/` y tablas en `results/eda/` (No subidas al repositorio).
+
+**Descubrimientos.**
+- `Text` ya contiene el titular en train/dev (97-99 %), pero no en test (0,2 %): `full_text` duplica el titular en train/dev. Además train/dev traen `*NUMBER*`/`*URL*` (76-79 % de los textos) y test trae cifras reales.
+
+- `Source`/`Link` filtran la etiqueta: 105 de 109 dominios de train son de una sola clase (96 %). Una regla «clase mayoritaria del dominio» acierta el 98,5 % en dev. En test solo 31 de 246 dominios se vieron en train.
+- Prueba de control (F1 Fake): solo dominio 0,924 en dev → 0,388 en test; TF-IDF palabras limpio 0,777 → 0,627; TF-IDF caracteres limpio 0,800 → 0,644; caracteres sin limpiar 0,799 → 0,728. Ninguno alcanza 0,76 en test.
+- Cambio de dominio fuerte: términos COVID en el 3-4 % de train/dev frente al 60 % de test; 50,5 % de tipos fuera del vocabulario de train en test (37 % en dev); AUC adversarial 0,49 (train vs dev) y 0,93 (train+dev vs test), 0,91 sin términos COVID.
+- Test es más largo (mediana 398 palabras de cuerpo, 51 % > 400, 17 % > 800) y tiene 72 titulares vacíos (12,6 %). El titular casi no aporta en dev (F1 0,780 → 0,783 sin él).
+- Estilo: titular en MAYÚSCULAS (15 % Fake frente a 1,5 % True) y pocas cifras separan bien y de forma estable en dev; solo con estilo F1 0,704 en dev. Las señales léxicas fuertes son palabras funcionales (Fake) y cifras escritas con letras (True), es decir, registro, no hechos.
+- Datelines tipo «México.- » son un 87-95 % Fake en train/dev y casi no existen en test.
+- No hay pares true/fake casi duplicados en train (similitud máxima ≈ 0,34 con TF-IDF); `GroupKFold` y `StratifiedKFold` dan resultados parecidos (0,840 / 0,834).
+- El modelo limpio infradetecta Fake en test (recall 0,52, 31 % de predicciones Fake) con AUC igual que el modelo sin limpiar (≈ 0,81): parece un problema de umbral/calibración bajo cambio de dominio.
+
+**Decisiones.**
+1. Preprocesado común: titular sin duplicar, limpieza de URLs, créditos, datelines, agencias, medios y menciones, cifras → `NUM`.
+
+2. Prohibido como entrada: `Source`, `Link`, dominio y `Topic`. No usar longitud ni mayúsculas como atajos explícitos.
+3. El sistema debe funcionar con solo el texto (titular opcional).
+4. Validación con `GroupKFold` (grupos en `results/eda/10_train_grupos.csv`), informando F1 Fake, AUC y % de predicciones Fake; dev sobreestima test.
+5. Chunking de ~300 palabras con ~50 de solape; texto íntegro hasta ~800 palabras para el clasificador.
+6. Reglas de uso de test: sin etiquetas para decidir; solo descriptivas y la evaluación final.
+
+**Qué quedaba por probar tras el EDA.** LLM zero/few-shot con y sin RAG; embeddings multilingües para pares semánticos; calibración del umbral bajo cambio de dominio sin etiquetas de test; *leave-topic-out* como proxy del cambio de dominio. Los cuatro puntos se abordaron en las tareas siguientes.
+
+## 29-10-2026/01-11-2026 · Baselines TF-IDF (`notebooks/02_baselines.ipynb`, rama `feature/Baselines`)
+
+**Qué se hizo.**
+- Se crearon los módulos compartidos: `src/preprocessing.py`, `src/data_utils.py`, `src/baselines.py` y `src/evaluation.py`.
+- Se probaron TF-IDF de palabras y de caracteres combinados con regresión logística, SVM lineal y ComplementNB, más dos baselines triviales.
+- Validación: `GroupKFold` y *leave-topic-out*.
+- Se comparó umbral base, umbral óptimo en dev y decisión por rango (50 % Fake), y se hizo un análisis de contribución del titular y de la limpieza.
+
+**Descubrimientos.**
+- En dev los lineales rondan 0,77-0,81 de F1 Fake (AUC 0,86-0,89) y las diferencias entre ellos están dentro del ruido. **char-SVM** es el mejor, con F1 0,806 y AUC 0,886.
+- En test, char-SVM con decisión por rango saca **0,741** (AUC 0,812), y 0,745 entrenado con train + dev. Eso supera los baselines oficiales (BERT 0,7321; BOW-SVM 0,7217) pero no al primer clasificado (0,7666).
+- La caída de dev a test es sobre todo de **calibración**, no de capacidad de ordenar. Con el umbral base solo se marca Fake el 32-34 % de test (F1 ≈ 0,65), y el umbral óptimo en dev no se traslada a test.
+- Quitar el titular o no limpiar no cambia el F1 con rango (≈ 0,741). El 0,728 frente a 0,644 del EDA era un efecto de umbral.
+
+**Decisiones.**
+- char-SVM queda como *baseline* de referencia.
+- La decisión por rango al 50 % es un **supuesto** (el balance de test no está documentado). La sensibilidad entre el 40 y el 60 % mueve el F1 de test entre 0,711 y 0,749.
+
+## 03-11-2026/16-11-2026 · LLM zero/few-shot (`notebooks/03_llm.ipynb`, rama `feature/LLM`)
+
+**Qué se hizo.**
+- **Rodrigo, 03-11 a 04-11:** `src/llm.py` y piloto zero-shot en dev con Qwen3-8B, Llama 3.1-8B y Gemma 3-12B. La puntuación es `logit_diff`, la diferencia de logits entre «Falsa» y «Verdadera» en el primer token de la respuesta.
+- **Hugo, 09-11:** se añadieron los modelos grandes (`gemma4-31b` y `qwen38-27b`, en 4 bits) y el ajuste de prompt y few-shot con k = 0, 4 y 8, en `src/llm_fewshot.py`. También la elección automática de la mejor configuración, por AUC con IC *bootstrap*.
+- **Brais, 10-11 a 11-11:** prompt `detallado` y ejecución completa del cuaderno en Kaggle (2×T4).
+
+**Descubrimientos.**
+- **Piloto, AUC en dev:**
+
+  | Modelo | AUC |
+  |---|---|
+  | `gemma4-31b` | 0,981 |
+  | `qwen38-27b` | 0,973 |
+  | Llama 3.1-8B | 0,944 |
+  | Gemma 3-12B | 0,943 |
+  | Qwen3-8B | 0,918 |
+
+  Todos superan con holgura al char-SVM (0,886).
+- **Problemas técnicos:**
+  - Gemma 3 en fp16 daba NaN, así que se ejecutó en float32.
+  - Llama 3.1 se quitó temporalmente por acceso restringido en Hugging Face y después se restauró.
+  - Los modelos de 27-31B solo caben en 2×T4 con 4 bits.
+- **El prompt `detallado` no aporta:** sus diferencias quedan dentro del ruido. **El few-shot sí:** el AUC sube con k en `gemma4-31b` (0,981 → 0,985 → 0,988) y en `qwen38-27b` (0,980 → 0,983 → 0,987). A cambio, el coste pasa de 3,2 a 7,2 y a 12,0 s por noticia.
+- **Con el umbral 0,5 los modelos pequeños se sesgan:** Qwen3-8B predice Fake el 64,8 % de las veces y Gemma 3-12B solo el 40,0 %.
+- **`p_fake` está saturada:** el 98,6 % de dev queda por debajo de 0,01 o por encima de 0,99. Ordena bien, pero no es una probabilidad.
+
+**Decisiones.**
+- Se elige **`gemma4-31b`, prompt `base` y 8 ejemplos fijos** (semilla 42, cuerpo recortado a 150 palabras). En dev: AUC 0,988 [0,978; 0,996], F1 0,942 y 47,9 % de predicciones Fake.
+- **Cautela:** 6 de las otras 9 configuraciones son estadísticamente indistinguibles de la elegida. El criterio, mayor AUC, se fijó de antemano.
+- Test se puntúa una sola vez y sin calcular métricas.
+
+## 16-11-2026/18-11-2026 · RAG A y RAG B (`notebooks/04-rag_ejemplos.ipynb` y `05-rag_evidencias.ipynb`, rama `feature/RAG`)
+
+**Qué se hizo.**
+- **Infraestructura común:** `src/experiments.py` define los experimentos y `src/rag/index.py` el índice (embedder `BAAI/bge-m3`). `src/rag/evidence.py` contiene la interfaz `EvidenceSource`.
+- **RAG A:** en lugar de 8 ejemplos fijos, se recuperan los vecinos más parecidos de train como ejemplos del prompt.
+- **RAG B:** se recuperan evidencias externas de Wikipedia. En el primer intento no llegaba a lanzarse ninguna consulta; se corrigió `evidence.py` y se repitió la ejecución.
+
+**Descubrimientos.**
+- **RAG A no mejora al few-shot fijo:**
+  - AUC: 0,986 frente a 0,988 en gemma (p = 0,58) y 0,985 frente a 0,987 en qwen (p = 0,66).
+  - Frente al zero-shot sí sube el F1 (+0,04), pero la ganancia viene de *dar ejemplos*, no de que sean vecinos: el voto de los 5 vecinos da AUC 0,555.
+- **Fake no satíricas** (lo más parecido a test que hay en dev): el F1 sube de 0,762 a 0,800, pero el AUC baja de 0,949 a 0,938. Solo hay unas 31 noticias, así que no es concluyente.
+- **RAG B:**
+  - El 53,4 % de las noticias recibe entre 1 y 3 artículos, pero en una revisión manual 0 de 13 trataban el mismo hecho, 4 la misma entidad y 9 eran ruido.
+  - Wikipedia no cubre este tipo de noticias. Correr los LLM con estas evidencias costaría unas 3 h de GPU.
+
+**Decisiones.**
+- No se adopta RAG A: se mantiene el few-shot fijo con k = 8.
+- **RAG B con Wikipedia se descarta** sin ejecutar los LLM con evidencias. Si se retoma, debería ser con verificadores (Maldita, Newtral) y reutilizando `EvidenceSource`.
+
+## 18-11-2026/30-11-2026 · Calibración y configuración final (`notebooks/06_calibracion.ipynb`, rama `feature/Calibracion`)
+
+**Qué se hizo.** Con dev y las puntuaciones ya guardadas, sin GPU y sin leer etiquetas de test, se decidieron tres cosas:
+1. Dónde cortar `logit_diff`.
+2. Si ese corte aguanta un cambio de tema, comprobado con *leave-topic-out*.
+3. Si conviene un ensemble del LLM con el char-SVM.
+
+**Descubrimientos.**
+- **El umbral óptimo en dev (8,00)** sube el F1 de 0,942 a 0,956. En *leave-topic-out* la mejora media es de 0,0094, por debajo del 0,01 exigido de antemano. Además se concentra en *Sport* y *Entertainment*, mientras que *Politics*, el tema con más noticias, empeora.
+- **Entre −5 y 5 el F1 apenas se mueve** (0,939-0,946).
+- **La decisión por rango al 50 %** da 0,930 y oscila entre 0,882 y 0,952 según la proporción asumida.
+- **El ensemble con char-SVM** solo empeora el AUC. Con pesos de 0,2-0,3 el F1 pasa de 0,942 a 0,946, por debajo del umbral de mejora.
+
+**Decisiones.**
+- **Configuración congelada** en `results/final/config_final.json`: `gemma4-31b`, prompt `base`, k = 8, umbral 0 y sin ensemble.
+- La decisión por rango se guarda como variante transductiva, no como resultado principal.
+- Ejecución final con `src/run_final.py` (`puntuar` → `baseline` → `predicciones` → `evaluar --final`), en la que `evaluar` solo puede ejecutarse una vez.
+
+## 23-11-2026 · ¿Resultados inflados por contaminación? Prueba de memorización y noticias recientes
+
+**Contexto.** El profesor señaló que los resultados casi perfectos en dev pueden deberse a que el corpus es antiguo (hasta 2021): los LLM de 2025-2026 pueden haber visto esas noticias, o los hechos que cuentan, durante su entrenamiento. Por eso propuso un conjunto de noticias sintéticas o recientes con el que contrastar.
+
+**Qué se hizo.**
+- `src/memorization.py` calcula cuatro medidas por noticia: *prefix match* (continuar el texto en greedy y comparar con el real), log-verosimilitud, **Min-K% Prob** (Shi et al., 2024) y el ratio con zlib (Carlini et al., 2021). Después compara el corpus con un **control** de noticias posteriores al corte del modelo mediante un AUC.
+- `src/scrape_recent.py` descarga noticias recientes de dos fuentes:
+  - las portadas RSS de El País, 20minutos, elDiario.es, El Mundo y BBC Mundo, que dan noticias reales;
+  - los desmentidos de Newtral, EFE Verifica y Maldita, que tienen paginación.
+- En total salen 754 artículos (492 noticias y 262 desmentidos) en `data/recent/recent.csv`.
+- Ejecución en Kaggle con **Qwen3-8B** (4 bits): 100 noticias de test frente a 100 noticias recientes de control.
+
+**Descubrimientos.**
+- **AUC corpus-control:** Min-K 0,556, tok_match 0,518, prefix_match 0,499 y zlib 0,449. Todos rondan 0,5, así que **no hay evidencia de memorización literal** del corpus en Qwen3-8B.
+- **Limitaciones:**
+  - El clasificador es Gemma 4, no Qwen3-8B.
+  - Que no haya memorización literal no descarta que el modelo *conozca los hechos*.
+- **Un desmentido no es un bulo:** habla *sobre* la afirmación y tiene otro registro. Además, quitarle el «No,» del titular deja la frase verdadera. Por eso no sirve directamente como ejemplo Fake.
+
+## 30-11-2026/01-12-2026 · Conjuntos recientes: originales y sintéticos (`src/extract_claims.py` y `src/evaluate_recent.py`)
+
+**Qué se hizo.**
+1. **Hoja de revisión manual** (`revision.csv`): de los 262 desmentidos se marcaron **70 como utilizables**. Para cada uno se escribió a mano la afirmación falsa y, en 22 casos, se copió el bulo original citado por el verificador. Se descartaron los multimedia, los resúmenes de varios bulos y los hechos antiguos.
+2. **`originales.csv` (22 Fake + 22 True):** los bulos tal como circularon y noticias reales recortadas a la misma longitud. Ningún LLM interviene en este conjunto.
+3. **`sinteticos.csv` (54 Fake + 54 True):** **Qwen3-8B** escribe una noticia breve a partir de un material.
+   - **Material de cada clase:** para las Fake, la afirmación falsa; para las True, el titular y el principio de una noticia real.
+   - **Controles de diseño**, tras revisar una primera versión que pedía «tono convencido» a los bulos e «informativo» a las verdaderas:
+     - mismo prompt y mismos parámetros para las dos clases;
+     - material de longitud comparable (mediana de 27 palabras en Fake y 23,5 en True);
+     - un generador de otra familia que el clasificador;
+     - clases equilibradas.
+   - **Generación y revisión:** se generaron 148 textos (67 Fake y 81 True). En la revisión manual se descartaron 39 y se editaron 12. En las Fake se comprobó que el texto sigue afirmando el bulo y no lo matiza ni lo desmiente. La mediana quedó en 55-59 palabras, menos de lo que se pedía.
+4. **Evaluación** con la configuración congelada, sin ajustar nada, mediante `src/evaluate_recent.py`. El char-SVM se entrena solo con train.
+   - **Referencia `dev_corto`:** dev recortado a la longitud de los sintéticos. Sin ella, una caída por longitud se confundiría con una caída por antigüedad.
+   - **Control `svm_interno`:** un SVM entrenado y validado dentro de cada conjunto, para ver si las clases se separan solo por tema o estilo.
+
+**Descubrimientos.**
+
+| Conjunto | LLM: F1 / AUC | char-SVM: F1 / AUC | `svm_interno` (AUC) |
+|---|---|---|---|
+| dev (completo) | 0,942 / 0,988 | 0,806 / 0,886 | – |
+| dev_corto | 0,910 / 0,976 | 0,675 / 0,716 | – |
+| originales (44) | 0,837 / 0,897 | 0,667 / 0,616 | 0,52 |
+| sintéticos (108) | 0,752 / 0,794 | 0,633 / 0,604 | 0,83 |
+
+- **Recortar dev ya cuesta mucho al SVM** (el AUC baja de 0,886 a 0,716 y predice Fake el 90 %), pero muy poco al LLM.
+- **Caída del LLM frente a `dev_corto`:**
+  - En sintéticos, el AUC baja **0,18 [0,10; 0,27]**, una caída significativa.
+  - En originales baja 0,08 [−0,01; 0,19], que no es concluyente con 44 noticias.
+- **El LLM sigue muy por encima del SVM** en los conjuntos recientes.
+- **En originales**, el SVM se desploma: predice Fake el 93 %.
+- **Sintéticos no es un conjunto limpio:** el `svm_interno` alcanza 0,83, es decir, las clases se distinguen por tema o estilo (bulos políticos o electorales frente a noticias generalistas). **Originales sí lo es (0,52)**, pero es pequeño.
+
+**Decisiones.**
+- **Lectura:** el rendimiento en dev está **probablemente inflado** por la antigüedad del corpus, el estilo o ambas cosas, pero el LLM conserva un rendimiento alto con noticias posteriores a su corte.
+- **Confusión abierta:** la caída en sintéticos mezcla *antigüedad* con *estilo neutralizado* por el generador. Para separarlas hace falta un diseño 2×2 (ver tarea H1 en `doc/tareas_equipo.md`).
+- La configuración congelada no se modifica por estos resultados.
+
+## 11-12-2026 · Evaluación final en test (`src/run_final.py`, rama `feature/Calibracion`)
+
+**Qué se hizo.** Con la configuración congelada el 18-11 se ejecutaron `baseline`, `predicciones` y, una sola vez, `evaluar --final` (Hugo Toja), que quedó registrada en `results/test_evaluations.log`. Test son las 572 noticias de la partición oficial. Los resultados están en `results/final/` (métricas, comparación, desglose y sensibilidad) junto con los ficheros de entrega.
+
+**Descubrimientos.**
+
+| Sistema | Decisión | F1 Fake [IC 95 %] | AUC [IC 95 %] | % pred. Fake |
+|---|---|---|---|---|
+| `gemma4-31b` (k = 8, umbral 0) | umbral (**oficial**) | **0,857** [0,824; 0,888] | **0,951** [0,934; 0,967] | 40,6 % |
+| `gemma4-31b` | rango 50 % (transductiva) | 0,878 [0,847; 0,905] | 0,951 | 50 % |
+| char-SVM | umbral | 0,649 [0,597; 0,698] | 0,816 | 30,8 % |
+| char-SVM | rango 50 % (transductiva) | 0,745 [0,703; 0,783] | 0,816 | 50 % |
+
+- **El LLM supera el objetivo de 0,7666** (mejor sistema de FakeDeS), también con el IC inferior (0,824). La comparación es indicativa: usamos un LLM reciente que pudo haber visto estas noticias.
+- **Ventaja significativa sobre el char-SVM:** F1 +0,208 [0,159; 0,259] con umbral y +0,133 con rango; AUC +0,135 [0,102; 0,168]; p ≈ 0 en todos.
+- **De dev a test:** el LLM pasa de F1 0,942 y AUC 0,988 a 0,857 y 0,951. El SVM pasa de AUC 0,886 a 0,816 y de F1 0,806 a 0,649. Los dos sufren el cambio de dominio, el LLM bastante menos.
+- **Es un problema de calibración, como en el SVM:** el AUC se mantiene, pero con umbral 0 solo se marca Fake el 40,6 % (real: 50 %). Precisión 0,957 y recall 0,776: el modelo es prudente y deja pasar bulos. Con rango 50 % el F1 sube a 0,878 a costa de más falsos positivos (35 frente a 10).
+- **El umbral 8,00 óptimo en dev** (que en `06_calibracion` no se adoptó por no superar el 0,01 de mejora en *leave-topic-out*) tampoco habría ayudado en test: al ser más exigente marca aún menos Fake y baja el F1 de 0,857 a 0,845 (recall 0,745). Es una comprobación descriptiva, hecha después de la evaluación, y respalda la decisión de no adoptarlo.
+- **Sensibilidad al supuesto del 50 %:** entre el 40 y el 60 % el F1 de Gemma se mueve entre 0,850 y 0,880.
+- **COVID frente a no COVID:** F1 0,844 y 0,871, AUC 0,956 y 0,941. Para el LLM **el cambio de dominio COVID casi no importa**; el SVM sí sufre más en COVID (0,603 frente a 0,696).
+- **Longitud:** el AUC del LLM es 0,955 (≤ 400 palabras), 0,929 (401-800) y 0,980 (> 800). El char-SVM casi no marca Fake en textos largos (F1 0,08 por encima de 800).
+- **Sin titular (72 noticias):** todas son Fake, así que solo hay recall y no se puede calcular AUC. No es comparable y no debe citarse como «funciona mejor sin titular».
+
+**Decisiones.**
+- Estos son los resultados finales y la configuración **no se vuelve a tocar**.
+- El resultado principal es el de **umbral 0**; el de rango 50 % se informa como variante transductiva.
+- **Limitaciones para la memoria:** la caída de dev a test mezcla el optimismo de haber elegido la configuración en dev con el cambio de dominio, y no se pueden separar con estos datos. Además, en los conjuntos recientes el AUC era menor (0,79-0,90) que en test (0,951), lo que sugiere que test, anterior a 2022, sigue siendo más fácil para el modelo que noticias posteriores a su corte; las muestras recientes son pequeñas.
+
+## 11-12-2026/15-12-2026 · Calibración de probabilidades (`notebooks/07_calibracion_probabilidades.ipynb`)
+
+**Qué se hizo.** Solo CPU y puntuaciones ya guardadas. Se compararon `p_fake` original, *temperature scaling* (`sigmoid(logit_diff / T)`) y Platt (`sigmoid(a·logit_diff + b)`), medidos con ECE (10 bins) y Brier. En dev se ajustó con validación cruzada de 5 pliegues; en el resto se aplicó el ajuste de todo dev. El 15-12 se añadieron los IC por *bootstrap* (2.000 réplicas, con diferencias emparejadas) y test, que es solo descriptivo y no interviene en ningún ajuste. Resultados en `results/calibracion/`.
+
+**Descubrimientos.**
+
+| ECE | original | temperature | Platt | mejora con temperature [IC 95 %] |
+|---|---|---|---|---|
+| dev | 0,056 | 0,029 | 0,032 | 0,027 [−0,005; 0,036] |
+| test | 0,128 | 0,097 | 0,105 | 0,031 [0,014; 0,042] |
+| dev_corto | 0,095 | 0,065 | 0,053 | 0,030 [0,002; 0,047] |
+| originales | 0,156 | 0,103 | 0,122 | 0,053 [−0,042; 0,076] |
+| sintéticos | 0,266 | 0,208 | 0,218 | 0,058 [0,009; 0,075] |
+
+- **Saturación:** entre el 89 % (originales) y el 99 % (dev) de las noticias tienen `p_fake` por debajo de 0,01 o por encima de 0,99. El AUC no cambia, porque las transformaciones son monótonas.
+- **Temperature scaling (T = 6,14) reduce el ECE en los cinco conjuntos,** pero en dev y en originales la mejora no es concluyente. Platt no aporta una ventaja clara.
+- **Ninguna versión queda bien calibrada fuera de dev.**
+- **El sesgo de nivel cambia de signo:** en test se predice Fake de menos (40,6 % frente al 50 % real) y en sintéticos de más (58,3 %). Un único desplazamiento ajustado en dev no puede corregir los dos.
+- **Los errores son bastante seguros:** el |logit| medio es 10-16 en los fallos y 18-23 en los aciertos.
+
+**Decisiones.**
+- `p_fake` no debe interpretarse como probabilidad. Para una demo, usar `sigmoid(logit_diff / 6,14)` y avisar de que fuera de dev sigue sobreconfiada.
+- No cambia la configuración congelada.
+- **Pendiente:** *contextual calibration* (Zhao et al., 2021), opcional y con GPU.
+
+## 15-12-2026 · Estilo frente a antigüedad: diseño 2×2 (`src/rewrite_dev.py`, `src/evaluate_recent.py`, rama `feature/Estilo2x2`)
+
+**Contexto.** En sintéticos el AUC del LLM cae 0,18 respecto a `dev_corto`, pero esa caída mezcla *antigüedad* con *estilo neutralizado* por el generador. Para separarlas se pasa por el mismo generador noticias antiguas.
+
+**Qué se hizo.**
+- **Material:** 70 Fake + 70 True de dev, con el titular y el principio del texto (mediana de 24 y 27,5 palabras), con las mismas restricciones de longitud que los sintéticos (sin `*NUMBER*`/URL ni datelines).
+- **Generación** con Qwen3-8B (4 bits) y el mismo prompt para las dos clases, en Kaggle (2×T4): salieron 137 de 140 textos.
+- **Revisión manual:** se excluyeron 7 (5 Fake y 2 True) que no afirmaban el bulo, tenían comentarios del propio modelo o no eran una noticia. Quedaron 64 Fake + 64 True, emparejados con su noticia de dev por `Id_dev`.
+- **Puntuación** con la configuración congelada (`gemma4-31b`, prompt `base`, k = 8, umbral 0). La comprobación con 10 noticias de dev reprodujo las decisiones (10/10, diferencia mediana 0,00).
+- **Análisis** (`evaluate_recent.py evaluar`): cada texto reescrito se compara con su propia noticia de dev (`dev_corto` restringido a esos `Id_dev`). IC 95 % por *bootstrap* pareado. Efecto positivo = empeora. Resultados en `results/recent/efectos_2x2.csv`.
+
+**Descubrimientos.**
+
+| AUC | texto original | texto reescrito |
+|---|---|---|
+| **LLM, antiguo (dev)** | 0,976 [0,952; 0,992] | 0,921 [0,873; 0,961] |
+| **LLM, reciente** | 0,897 [0,787; 0,985] | 0,794 [0,704; 0,873] |
+| char-SVM, antiguo | 0,763 | 0,533 |
+| char-SVM, reciente | 0,616 | 0,604 |
+
+| Efecto en el AUC del LLM | valor [IC 95 %] |
+|---|---|
+| Reescribir (media de las dos antigüedades) | 0,079 [0,005; 0,145] |
+| Antigüedad (media de los dos estilos) | 0,103 [0,036; 0,178] |
+| Antigüedad con texto original | 0,079 [−0,011; 0,188] |
+| Antigüedad con texto reescrito | 0,127 [0,036; 0,224] |
+| Interacción | 0,048 [−0,097; 0,177] |
+
+- **Los dos efectos existen en el LLM.** Reescribir cuesta unos 0,08 de AUC y la antigüedad unos 0,10, ambos con IC que no incluyen 0, pero con IC que se solapan: no se puede decir cuál pesa más. La interacción no es concluyente.
+- **La caída en recientes no es solo estilo.** Con texto reescrito (mismo estilo en antiguo y reciente) sigue habiendo una caída de 0,127 [0,036; 0,224] por antigüedad. Esto matiza la lectura de la prueba de memorización, que apuntaba más al estilo.
+- **Reescribir sesga la decisión:** con texto reescrito el LLM marca Fake el 67 % (real: 50 %), con recall 0,94 y precisión 0,70 (26 falsos positivos), y el F1 pasa de 0,896 a 0,800. El AUC cae menos (0,055) que el F1, así que parte de la pérdida es de umbral y no de ordenación.
+- **El char-SVM se hunde al reescribir en dev** (AUC 0,763 → 0,533, efecto 0,229 [0,122; 0,334]): se apoyaba en señales de estilo que el generador borra. Su `svm_interno` en `dev_reescrito` es 0,55, así que el conjunto **no** separa las clases por tema o estilo, a diferencia de sintéticos (0,83).
+- **El LLM sigue por encima del SVM** también con texto reescrito (AUC 0,921 frente a 0,533 en antiguo).
+
+**Decisiones.**
+- Lectura: el rendimiento en dev está algo inflado tanto por el estilo del corpus como por su antigüedad, y el LLM conserva un AUC de 0,79-0,92 con noticias reescritas y recientes. La configuración congelada no se modifica.
+- **Limitaciones:** (1) «reescribir» mezcla neutralizar el estilo con perder información, porque el generador parte de unas 25 palabras; el efecto mide las dos cosas juntas. (2) Las celdas recientes son otras noticias (originales 44, sintéticos 108) y su tema (bulos políticos o electorales) difiere del de dev: la antigüedad va mezclada con el tema. (3) Las muestras son pequeñas y los IC anchos. (4) El generador (Qwen3-8B, 4 bits) introduce algunas alucinaciones en los textos, que no cambian la etiqueta.
+
+## 11-12-2026 · Estado y plan de exploración
+
+**Estado.**
+- El núcleo del proyecto está completo, congelado y **evaluado en test** (Gemma F1 0,857, AUC 0,951; char-SVM F1 0,649, AUC 0,816).
+- La calibración de probabilidades (tarea H2) está hecha salvo la *contextual calibration*.
+- El diseño 2×2 (tarea H1) está hecho y analizado en la rama `feature/Estilo2x2` (entrada del 15-12).
+
+**Plan.** A partir de aquí el objetivo es **explorar técnicas y entender el comportamiento del modelo**, no subir la nota. Las tareas y su reparto están en `doc/tareas_equipo.md`:
+
+| Quién | Tareas |
+|---|---|
+| Hugo | ✅ Evaluación final; ✅ calibración (ECE, *temperature scaling*); ✅ estilo frente a antigüedad (2×2); pendiente: *contextual calibration* |
+| Rodrigo | Memorización con un modelo de la familia Gemma, cruzada con los aciertos del clasificador; sensibilidad a la selección y el orden de los ejemplos few-shot |
+| Brais | Fine-tuning de un encoder en español (BETO o MarIA); sondas lineales sobre estados ocultos y embeddings |
+| Opcional | RAG con verificadores (*claim retrieval*); mini app o API de demostración |
+
+## 15-12-2026 · Memorización y conocimiento del hecho con Gemma (`notebooks/10_memorizacion_gemma.ipynb`, rama `feature/Memorizacion`)
+
+**Contexto.** Continuación del 23-11 (tarea R1). La prueba con Qwen3-8B tenía dos limitaciones: el modelo no era el clasificador y solo medía memorización literal, no si el modelo conoce los hechos.
+
+**Qué se hizo.** Todo con el clasificador congelado, `gemma4-31b` (4 bits), en Kaggle con 2×T4 (unas 3 h 20 min). Corte de entrenamiento de Gemma 4: enero de 2025, así que el control (sept.-nov. de 2026) es válido.
+- **A. Memorización literal** (`src/memorization.py`, ahora reanudable y con `n_marcadores`): Min-K% Prob, NLL, zlib y continuación greedy sobre dev entero (291), 200 noticias de test y 200 noticias reales recientes como control.
+- **B. Conocimiento del hecho** (`src/conocimiento.py`, nuevo): con solo el titular (o la primera frase si no hay), dos preguntas de respuesta Sí/No, leídas como log P(Sí) − log P(No): «¿Conocías este hecho?» y «Según lo que sabes, ¿ocurrió esto?». Se aplicaron a dev, test, control, originales y sintéticos. `p_formato` ≥ 0,996 en todas: el modelo siempre responde Sí o No.
+- **C. Cruce con el clasificador** (`src/analisis_memorizacion.py`, nuevo): Spearman (también parcial por `n_marcadores` y por clase) entre cada medida de reconocimiento y el margen del clasificador en dev, y AUC del clasificador por cuartiles.
+- Resultados en `results/memorizacion/`.
+
+**Descubrimientos.**
+
+| Medida | AUC |
+|---|---|
+| Min-K, test frente a control | 0,519 |
+| tok_match / prefix_match / zlib, test frente a control | 0,509 / 0,495 / 0,475 |
+| Familiaridad, True del corpus frente a control (dev / test) | 0,651 / 0,683 |
+| «¿Ocurrió esto?» con solo el titular: dev / test / originales / sintéticos | 0,841 / 0,786 / 0,727 / 0,595 |
+| Clasificador con la noticia entera (referencia) | 0,988 / 0,951 / 0,897 / 0,794 |
+
+- **No hay memorización literal**, igual que con Qwen3-8B. Dev sale incluso por debajo de 0,5 (más raro que el control por los marcadores y el formato crudo), así que la comparación válida es test.
+- **Hay algo de conocimiento de los hechos:** dice conocer el 20-23 % de los titulares del corpus frente al 9,5 % del control y el 2,3 % de originales. Parte puede ser registro (medios mexicanos, 2018-2021).
+- **El titular solo ya clasifica bastante**, pero sobre todo por estilo: en originales, que el modelo no puede conocer, sigue en 0,727. Lo atribuible al conocimiento es como mucho la diferencia con el corpus (≈ 0,06-0,11).
+- **Cruce en dev:** las medidas literales no se relacionan con el margen (ρ ≈ 0) y el AUC por cuartiles de Min-K es plano (0,995 / 0,990 / 0,974 / 0,990). La familiaridad sí: ρ = +0,42 en True y −0,27 en Fake. `sabe` (el titular apunta a la respuesta correcta) tiene ρ = 0,49. Aun así, en el cuartil donde el titular engaña al modelo el clasificador mantiene **AUC 0,984 y 90 % de exactitud** (frente a 1,000 y 98,6 % en Q4).
+
+**Decisiones.**
+- El 0,988 de dev **no se debe a memorización literal** y solo en pequeña parte al conocimiento de los hechos: el clasificador sigue en ≈ 0,98 donde menos conoce. La caída en los conjuntos recientes encaja mejor con el cambio de estilo y distribución, lo que da más peso a la tarea 2×2 de estilo frente a antigüedad.
+- No cambia la configuración congelada.
+- **Limitaciones:** control solo de medios españoles; cuartiles de unas 72 noticias con AUC cerca de 1 (IC anchos); la pregunta mide lo que el modelo *dice* saber.

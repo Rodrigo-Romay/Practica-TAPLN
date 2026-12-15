@@ -1,0 +1,8 @@
+{
+  "gemma4-31b": {
+    "scores": "test_gemma4-31b__base_k8.csv",
+    "prompt_id": "fs8base",
+    "modo": "fewshot_fijo",
+    "umbral": 0.0
+  }
+}
