@@ -280,6 +280,27 @@ El diario se reconstruye con el historial de commits (`git log --all`) y con las
 - Lectura: el rendimiento en dev está algo inflado tanto por el estilo del corpus como por su antigüedad, y el LLM conserva un AUC de 0,79-0,92 con noticias reescritas y recientes. La configuración congelada no se modifica.
 - **Limitaciones:** (1) «reescribir» mezcla neutralizar el estilo con perder información, porque el generador parte de unas 25 palabras; el efecto mide las dos cosas juntas. (2) Las celdas recientes son otras noticias (originales 44, sintéticos 108) y su tema (bulos políticos o electorales) difiere del de dev: la antigüedad va mezclada con el tema. (3) Las muestras son pequeñas y los IC anchos. (4) El generador (Qwen3-8B, 4 bits) introduce algunas alucinaciones en los textos, que no cambian la etiqueta.
 
+## 15-12-2026 · ¿Por qué marca más Fake el texto reescrito? (`src/analisis_reescrito.py`, rama `feature/ErroresReescrito`)
+
+**Contexto.** En el 2×2, con texto reescrito el LLM predice Fake el 67 % de las veces (real: 50 %) y el F1 baja de 0,896 a 0,800. Hipótesis de partida: *lo vago y neutro le suena a Fake*. Solo CPU y puntuaciones ya guardadas.
+
+**Qué se hizo.**
+- Cambio de margen (`logit_diff`) de cada noticia al reescribirla, comparada con ella misma (`dev_corto`), por clase, con IC por *bootstrap* y test exacto de los cambios de decisión.
+- Asociación (Spearman, p sin corregir) de rasgos sencillos del texto reescrito con el margen y con su cambio: coletillas de vaguedad («no se brindaron detalles», «se espera», «podría»…), frases genéricas, cifras, comillas, nombres propios y longitud.
+- Lectura manual de los 18 True que pasan a predecirse Fake solo tras reescribir, comparando cada texto con su material (`results/recent/analisis_reescrito_codificacion.csv`).
+
+**Descubrimientos.**
+- **El desplazamiento es asimétrico:** los True suben una mediana de 3,9 puntos de margen hacia Fake [1,2; 9,5] y pasan de predecirse Fake el 15,6 % al 40,6 % (18 pasan y solo 2 dejan de serlo, p = 0,0004). Los Fake no se mueven (mediana −0,09 [−0,57; 0,13], 93,8 % antes y después). Por eso suben el recall (0,94) y los falsos positivos (26), mientras que el AUC cae poco.
+- **La hipótesis de la vaguedad no se sostiene:** ningún rasgo de vaguedad, genericidad o longitud se asocia con el margen de los True (|ρ| ≤ 0,16, p > 0,2), y las coletillas aparecen casi igual en Fake (0,59 por texto) que en True (0,45). El texto reescrito no delata la clase por estilo (coherente con `svm_interno` = 0,55).
+- **Lo que sí aparece al leer los casos:** de los 18, 5 llevan un dato inventado o cambiado por el generador (por ejemplo, «Messi no podrá jugar por una lesión» cuando el material solo critica a la selección, o un «líder del PAN» para El Bronco), 5 llevan relleno que no estaba en el material («no se especifican los hechos») y 8 son fieles y sin defecto visible. En los primeros, marcar Fake no es del todo un error del modelo: el texto reescrito ya no cuenta lo que dijo la noticia.
+- **Solo en Fake, más nombres propios se asocian a mayor margen** (ρ = +0,31, p = 0,014), pero entre 26 pruebas sin corregir no es concluyente.
+
+**Decisiones.**
+- No se modifica la configuración congelada.
+- Lectura: la subida de falsos positivos no se debe al estilo vago, sino a que el reescrito de una noticia verdadera puede **dejar de ser verdadero** (el generador inventa o cambia datos), de modo que `dev_reescrito` tiene algo de ruido de etiqueta en la clase True. Esto es otra limitación del 2×2 y una razón más para no sobreinterpretar el efecto de «reescribir».
+- **Limitaciones:** la lectura de los 18 casos la hizo quien analizaba y sabía qué predijo el modelo, así que puede estar sesgada y conviene que la confirme otra persona. 18 casos son pocos, y los rasgos son proxies sencillos.
+- **Pendiente:** una revisión ciega de los 128 textos reescritos buscando datos inventados (por una persona o por otro modelo), para saber cuánto ruido de etiqueta hay de verdad.
+
 ## 11-12-2026 · Estado y plan de exploración
 
 **Estado.**
