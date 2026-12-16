@@ -375,7 +375,7 @@ El diario se reconstruye con el historial de commits (`git log --all`) y con las
 |---|---|
 | Hugo | ✅ Evaluación final; ✅ calibración (ECE, *temperature scaling*); ✅ estilo frente a antigüedad (2×2); ✅ *contextual calibration* (resultado negativo, entrada del 16-12) |
 | Rodrigo | ✅ Memorización y conocimiento del hecho con Gemma (entrada del 15-12); ✅ sensibilidad a la selección y el orden de los ejemplos few-shot (16-12); ✅ fine-tuning de un encoder, BETO y XLM-R (16-12, asignado a Brais) |
-| Brais | ✅ Sondas lineales sobre BGE-M3 y las capas de Gemma (notebook 18); ✅ clasificación selectiva (notebook 11) y ensemble de LLMs (notebook 17), fuera del plan inicial. Entradas del diario pendientes |
+| Brais | ✅ Sondas lineales sobre BGE-M3 y las capas de Gemma (notebook 18); ✅ clasificación selectiva (notebook 11) y ensemble de LLMs (notebook 17), fuera del plan inicial. |
 | Opcional | RAG con verificadores (*claim retrieval*); mini app o API de demostración |
 
 ## 15-12-2026 · Memorización y conocimiento del hecho con Gemma (`notebooks/10_memorizacion_gemma.ipynb`, rama `feature/Memorizacion`)
@@ -507,3 +507,66 @@ El diario se reconstruye con el historial de commits (`git log --all`) y con las
 - El fine-tuning es la mejora natural del SVM, pero hereda su problema: aprende la forma de escribir de las noticias falsas de train, no su contenido. Refuerza la conclusión del 2×2: lo que separa al LLM es que no depende del estilo.
 - No cambia la configuración congelada ni se añade al sistema.
 - **Limitaciones:** rejilla pequeña (2 tasas, hasta 5 épocas), truncado a 512 tokens, una sola partición de validación cruzada y modelos *base*.
+
+## 15-12-2026 · ¿Qué noticias conviene mandar a revisión? (`notebooks/11_clasificacion_selectiva.ipynb`, rama `feature/ClasificaionSelectiva`)
+
+**Qué se hizo.** Brais retomó la observación de la prueba de complementariedad. Con las puntuaciones guardadas de Gemma 4 (8 ejemplos), ordenamos las noticias por el valor absoluto de `logit_diff`. Cuanto más cerca de cero, más dudosa es la decisión. Medimos la **cobertura** (% de noticias que responde el modelo) y el **riesgo** (% de errores entre las que responde).
+
+- En `src/selective.py` comparamos dos formas de decidir qué revisar. Si se conoce el lote completo, se puede reservar un porcentaje de las noticias más dudosas. Si llegan de una en una, hace falta un umbral fijo.
+- Para la segunda opción fijamos en dev el margen que permite responder al 80 % (19,1863) y lo aplicamos al resto. Usamos las predicciones ya guardadas de test. Resultados en `results/selectiva/`.
+
+**Descubrimientos.** Con el mismo umbral en los cinco conjuntos:
+
+| Conjunto | Responde | Cobertura | Errores derivados a revisión / totales | Riesgo |
+|---|---:|---:|---:|---:|
+| Dev | 232/290 | 80,0 % | 15/16 | 0,4 % |
+| Dev corto | 202/290 | 69,7 % | 20/26 | 3,0 % |
+| Test | 465/572 | 81,3 % | 40/74 | 7,3 % |
+| Originales recientes | 19/44 | 43,2 % | 7/7 | 0,0 % |
+| Sintéticos recientes | 58/108 | 53,7 % | 17/29 | 20,7 % |
+
+- En test, **revisando el 18,7 % de las noticias se localizaría el 54,1 % de los fallos**. Quedan 34 errores entre las 465 respuestas automáticas.
+- Al recortar las mismas noticias de dev hay que revisar 30 más y aun así se escapan 6 errores frente a 1. En sintéticos, incluso derivando casi la mitad del lote, falla una de cada cinco respuestas automáticas.
+
+**Decisiones.** El margen sirve para priorizar la revisión. El volumen de trabajo y el riesgo cambian según el conjunto. En originales el 0 % de error corresponde a solo 19 respuestas. La prueba mide qué fallos llegarían al revisor, sin presuponer que este los corregiría todos.
+
+## 15-12-2026 · Ensemble de Gemma y Qwen (`notebooks/17_ensemble_llms.ipynb`, rama `feature/Ensemble2Mejores`)
+
+**Qué se hizo.** Brais probó si aprender los pesos de los dos finalistas aporta algo frente a promediar sus márgenes. En las 290 noticias de dev, Gemma 4 (base, k = 8) y Qwen (detallado, k = 8) discrepan en 20. Gemma acierta 14 de ellas y Qwen 6. Ambos fallan otras 10.
+
+- En `src/ensemble_llms.py` ajustamos una regresión logística con los dos márgenes y, como control, otra con Gemma sola. Validación cruzada estratificada de 5 pliegues. Para predecir cada pliegue, tanto el escalado como la regresión se ajustaron en los otros cuatro. Resultados en `results/ensemble_llms/`.
+
+**Descubrimientos.**
+
+| Sistema | AUC | F1 Fake | Falsos positivos | Falsos negativos |
+|---|---:|---:|---:|---:|
+| Gemma | 0,988 | 0,942 | 8 | 8 |
+| Qwen | 0,987 | 0,918 | 19 | 5 |
+| Media de márgenes | 0,989 | 0,942 | 8 | 8 |
+| Regresión con Gemma | 0,987 | 0,942 | 8 | 8 |
+| Regresión con Gemma y Qwen | 0,988 | 0,953 | 5 | 8 |
+
+- La media reproduce las 290 decisiones de Gemma. La regresión conjunta **corrige tres verdaderas marcadas como Fake** (Id 122, 138 y 283) y conserva todos los aciertos. El AUC apenas cambia.
+- En 20 repartos adicionales de los pliegues mejora siempre frente al control con Gemma sola (Δ F1 medio +0,0094). En el reparto inicial, el IC del 95 % frente a Gemma incluye el cero (Δ F1 +0,0103, IC [0,0000, 0,0238], 5.000 réplicas de *bootstrap* pareado).
+
+**Decisiones.** Mantenemos Gemma sola en el sistema congelado. La ganancia se concentra en tres noticias de dev, donde ya habíamos elegido los finalistas. Las 20 repeticiones miden sensibilidad al reparto de esas mismas noticias. Queda por comprobar si la mejora se mantiene fuera de dev.
+
+## 15-12-2026/16-12-2026 · Sondas lineales sobre BGE-M3 y las 60 capas de Gemma (`notebooks/18_sondas_lineales.ipynb`, rama `feature/SondasInternasGemma`)
+
+**Qué se hizo.** Brais (tarea B2). Con los modelos congelados, extrajimos en Kaggle las representaciones de 1.118 noticias. Para BGE-M3 promediamos los vectores de los fragmentos de cada noticia y normalizamos el resultado. Para Gemma 4 31B a 4 bits guardamos el vector del último token del prompt en cada bloque de texto. En la misma pasada recogimos la respuesta directa de Gemma **sin ejemplos** para comparar con las sondas en igualdad de contexto.
+
+- En `src/linear_probes.py` entrenamos una regresión logística por representación (C = 0,01) con las 676 noticias de train. Elegimos la capa por AUC en dev y mantuvimos esa elección en los dos conjuntos recientes. Resultados en `results/sondas/`.
+
+**Descubrimientos.** AUC / F1 Fake:
+
+| Sistema | Dev (290) | Originales (44) | Sintéticos (108) |
+|---|---:|---:|---:|
+| BGE-M3 | 0,807 / 0,718 | 0,787 / 0,694 | 0,676 / 0,565 |
+| Gemma directa, k = 0 | 0,983 / 0,919 | 0,932 / 0,818 | 0,787 / 0,794 |
+| Capa 39, elegida en dev | 0,991 / 0,964 | 0,860 / 0,702 | 0,819 / 0,764 |
+| Capa 60, última | 0,989 / 0,967 | 0,895 / 0,800 | 0,777 / 0,758 |
+
+- **En dev** el AUC sube de 0,824 en la primera capa a 0,939 en la 10 y 0,983 en la 30. A partir de ahí la curva se aplana. La capa 39 reduce los errores de Gemma directa de 23 a 10, sobre todo por la caída de falsos positivos (15 → 3). La última capa da el mejor F1.
+- **En originales se invierte el efecto.** La capa 39 marca como Fake 35 de 44 noticias. Detecta 20 de las 22 falsas, pero también marca 15 verdaderas, frente a 4 de Gemma directa. En sintéticos mejora el AUC y baja el F1. Con el umbral 0 se le escapan 7 falsas frente a 4.
+
+**Decisiones.** La ventaja de la capa 39 en F1 no se traslada a recientes. Los máximos de AUC aparecen antes en ambos conjuntos (capa 29 en originales, 0,979, y 27 en sintéticos, 0,899). Al salir de comparar 60 capas sobre esos mismos datos, quedan como hipótesis para validar en otro conjunto. Las sondas muestran que se puede predecir la etiqueta a partir del vector, aunque parte de la señal puede venir del tema o del estilo.
