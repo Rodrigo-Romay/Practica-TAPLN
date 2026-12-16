@@ -209,7 +209,8 @@ def drops(data: dict, ref: str, new: str, n_boot: int = N_BOOT) -> list:
     return rows
 
 
-def two_by_two(data: dict, dev_ids, rewritten: pd.DataFrame, n_boot: int = N_BOOT) -> pd.DataFrame:
+def two_by_two(data: dict, dev_ids, rewritten: pd.DataFrame, n_boot: int = N_BOOT,
+               systems_to_use=("llm", "svm")) -> pd.DataFrame:
     """Efectos de reescribir y de la antigüedad sobre AUC y F1 Fake, con IC 95 %.
 
     dev_corto se limita a las noticias que están en dev_reescrito y se remuestrea emparejado con ellas.
@@ -224,7 +225,7 @@ def two_by_two(data: dict, dev_ids, rewritten: pd.DataFrame, n_boot: int = N_BOO
     if not np.array_equal(cells["antiguo_original"][0], cells["antiguo_reescrito"][0]):
         raise ValueError("dev_reescrito: las etiquetas no coinciden con las de su noticia de dev")
     rows = []
-    for system in ("llm", "svm"):
+    for system in systems_to_use:
         if any(system not in c[1] for c in cells.values()):
             continue
         point, boot = {}, {}
