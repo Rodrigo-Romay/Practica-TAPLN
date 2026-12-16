@@ -373,7 +373,7 @@ El diario se reconstruye con el historial de commits (`git log --all`) y con las
 
 | Quién | Tareas |
 |---|---|
-| Hugo | ✅ Evaluación final; ✅ calibración (ECE, *temperature scaling*); ✅ estilo frente a antigüedad (2×2); pendiente: *contextual calibration* |
+| Hugo | ✅ Evaluación final; ✅ calibración (ECE, *temperature scaling*); ✅ estilo frente a antigüedad (2×2); ✅ *contextual calibration* (resultado negativo, entrada del 16-12) |
 | Rodrigo | Memorización con un modelo de la familia Gemma, cruzada con los aciertos del clasificador; sensibilidad a la selección y el orden de los ejemplos few-shot |
 | Brais | Fine-tuning de un encoder en español (BETO o MarIA); sondas lineales sobre estados ocultos y embeddings |
 | Opcional | RAG con verificadores (*claim retrieval*); mini app o API de demostración |
@@ -444,3 +444,29 @@ El diario se reconstruye con el historial de commits (`git log --all`) y con las
 - No cambia nada de la configuración.
 - La caché del prefijo queda disponible para cualquier experimento con few-shot fijo.
 - **Limitaciones:** solo dev, un modelo, 5 semillas y 5 órdenes; no se ha buscado el peor caso.
+
+## 16-12-2026 · Sensibilidad de Gemma 4 a la entrada (`notebooks/08_sensibilidad_entrada.ipynb`, rama `feature/SensibilidadEntrada`)
+
+**Qué se hizo.** Con el sistema congelado (`gemma4-31b`, prompt `base`, k = 8, umbral 0) y sin ajustar nada, se volvió a puntuar cambiando lo que recibe (`src/sensibilidad_entrada.py`, Kaggle 2×T4, unas 6 h 20 min). Cinco pruebas: (A) las ~25 palabras de partida del generador sin reescribir; (B) *contextual calibration* (Zhao et al., 2021), que era lo pendiente de la tarea H2; (C) un aviso en el prompt de que puede haber noticias posteriores al entrenamiento; (D) dev recortado a 25, 50 y 100 palabras; (E) dev sin titular y solo con el titular. El montaje reproduce las puntuaciones congeladas (10/10 decisiones, diferencia mediana 0,00).
+
+**Descubrimientos.**
+
+| Prueba | Comparación | ΔAUC [IC 95 %] | F1 Fake | % Fake |
+|---|---|---|---|---|
+| A. Recortar | `dev_corto` → `material` (n = 140) | +0,002 [−0,015; 0,018] | 0,897 → 0,910 | 54 → 54 |
+| A. Reescribir | `material` → `dev_reescrito` (n = 128) | **−0,060 [−0,103; −0,025]** | 0,924 → 0,800 | 53 → 67 |
+| D. 25 palabras | dev completo → recortado | −0,014 [−0,030; −0,001] | 0,942 → 0,908 | 48 → 53 |
+| D. 50 palabras | dev completo → recortado | −0,011 [−0,024; 0,000] | 0,942 → 0,913 | 48 → 51 |
+| D. 100 palabras | dev completo → recortado | −0,003 [−0,011; 0,004] | 0,942 → 0,919 | 48 → 50 |
+| E. Sin titular | dev completo → solo cuerpo | −0,012 [−0,025; −0,001] | 0,942 → 0,934 | 48 → 46 |
+| E. Solo titular | dev completo → solo titular | −0,050 [−0,078; −0,024] | 0,942 → 0,772 | 48 → 72 |
+
+- **La caída del 2×2 es de reescribir, no de recortar.** Con las mismas palabras de partida que ve Qwen, Gemma separa igual de bien que en `dev_corto`; la pérdida aparece con el texto reescrito.
+- **Hace falta muy poco texto.** Con 25 palabras se conserva casi todo el AUC y con 100 ya no se distingue del texto completo. La señal está sobre todo en el cuerpo: quitar el titular cuesta 0,012 y quitar el cuerpo, 0,050 y el umbral (72 % de Fake).
+- **La *contextual calibration* no sirve aquí.** El sesgo estimado es +20,6 hacia Fake y restarlo baja el F1 en los seis conjuntos (test, descriptivo: 0,857 → 0,759; sintéticos: 0,752 → 0,602). El ECE empeora en cinco de seis. Probablemente una entrada vacía no es neutra en detección de noticias falsas.
+- **El aviso de fecha es un empujón general hacia True.** Baja el margen en las cuatro casillas y en las dos clases, sin cambiar el AUC en ninguna. Con estilo original mueve más las recientes (True: −2,42 frente a −0,37), pero con estilo neutralizado no (−0,65 frente a −1,07): no hay evidencia consistente de que el modelo se frene con lo que no conoce.
+
+**Decisiones.**
+- No se adopta ni la *contextual calibration* ni el aviso de fecha: la configuración congelada no cambia.
+- La tarea H2 queda cerrada, con la *contextual calibration* como resultado negativo.
+- **Limitaciones:** un solo modelo, prompt y conjunto de ejemplos; dev es donde se eligió la configuración; el sesgo contextual se estima con 3 entradas; `originales` tiene 44 noticias; «solo titular» mezcla falta de información con un formato distinto al de los ejemplos few-shot.
