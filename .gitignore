@@ -251,3 +251,7 @@ results/rag/*.npy
 !results/memorizacion/
 
 !results/final/
+
+# Sensibilidad del few-shot (cuestan GPU de Kaggle; el notebook 12 los reutiliza)
+!results/sensibilidad/
+results/sensibilidad/*.zip

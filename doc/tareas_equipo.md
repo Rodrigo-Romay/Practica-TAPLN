@@ -92,7 +92,7 @@ python src/run_final.py evaluar --final --quien "Hugo Toja"
 
 **Lectura.** Si el clasificador acierta más justo en las noticias que «reconoce», los buenos resultados en dev están inflados por contaminación.
 
-### R2 · Sensibilidad del few-shot (`11_sensibilidad_fewshot`)
+### R2 · Sensibilidad del few-shot (`12_sensibilidad_fewshot`)
 
 **Pregunta.** Los 8 ejemplos se eligieron con la semilla 42. ¿Cuánto cambia el resultado si son otros, o si se presentan en otro orden?
 
