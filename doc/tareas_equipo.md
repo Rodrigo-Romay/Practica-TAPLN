@@ -18,9 +18,9 @@
 
 | Quién | Bloque | GPU | Notebooks |
 |---|---|---|---|
-| **Hugo** | Evaluación final, estilo frente a antigüedad (2×2), calibración | Poca | 07, 08 |
-| **Rodrigo** | Memorización con Gemma, sensibilidad del few-shot | Sí | 10, 11 |
-| **Brais** | Fine-tuning de un encoder, sondas sobre representaciones | Sí | 12, 13 |
+| **Hugo** | ✅ Evaluación final, ✅ estilo frente a antigüedad (2×2), ✅ calibración, ✅ sensibilidad a la entrada | Poca | 07, 08 |
+| **Rodrigo** | ✅ Memorización con Gemma, ✅ sensibilidad del few-shot, ✅ fine-tuning de un encoder (era de Brais) | Sí | 10, 12, 13 |
+| **Brais** | ✅ Sondas sobre representaciones, ✅ clasificación selectiva, ✅ ensemble de LLMs | Sí | 11, 17, 18 |
 | **Quien acabe antes** | RAG con verificadores, mini app o API | Opcional | 14 |
 | **Todos** | Diario, memoria y presentación | – | – |
 
@@ -43,7 +43,7 @@ python src/run_final.py evaluar --final --quien "Hugo Toja"
 
 ## Hugo
 
-### H1 · Estilo frente a antigüedad: diseño 2×2 (`07_estilo_vs_antiguedad`)
+### H1 · Estilo frente a antigüedad: diseño 2×2 (`src/rewrite_dev.py` y `src/evaluate_recent.py`) — ✅ hecho
 
 **Pregunta.** En sintéticos el AUC cae 0,18 frente a `dev_corto` y en originales solo 0,08. Pero los sintéticos tienen dos diferencias a la vez: son *recientes* y además tienen el *estilo neutralizado* por Qwen. ¿Cuál de las dos explica la caída?
 
@@ -66,7 +66,7 @@ python src/run_final.py evaluar --final --quien "Hugo Toja"
 
 **Variante opcional (adversarial).** Reescribir las Fake en tono de agencia y las True en tono sensacionalista. Si el LLM se invierte, el resultado es muy fuerte.
 
-### H2 · Calibración en serio (`08_calibracion_probabilidades`, solo CPU)
+### H2 · Calibración en serio (`07_calibracion_probabilidades`, solo CPU) — ✅ hecho; *contextual calibration* en `08_sensibilidad_entrada`
 
 **Pregunta.** `p_fake` está saturada: el 98,6 % de dev queda por debajo de 0,01 o por encima de 0,99. ¿Se puede convertir en una probabilidad útil? ¿Aguanta en los conjuntos recientes?
 
@@ -81,7 +81,7 @@ python src/run_final.py evaluar --final --quien "Hugo Toja"
 
 ## Rodrigo
 
-### R1 · Memorización con el modelo de verdad (`10_memorizacion_gemma`)
+### R1 · Memorización con el modelo de verdad (`10_memorizacion_gemma`) — ✅ hecho
 
 **Lo que ya hay.** El 23-11 se corrió `src/memorization.py` en Kaggle con **Qwen3-8B**, comparando 100 noticias de test con 100 noticias recientes de control. Los AUC corpus-control salieron en torno a 0,5 (Min-K 0,556; tok_match 0,518), es decir, no hay señal de memorización literal. **Pero el clasificador es Gemma 4**, así que con eso no basta.
 
@@ -92,7 +92,7 @@ python src/run_final.py evaluar --final --quien "Hugo Toja"
 
 **Lectura.** Si el clasificador acierta más justo en las noticias que «reconoce», los buenos resultados en dev están inflados por contaminación.
 
-### R2 · Sensibilidad del few-shot (`12_sensibilidad_fewshot`)
+### R2 · Sensibilidad del few-shot (`12_sensibilidad_fewshot`) — ✅ hecho
 
 **Pregunta.** Los 8 ejemplos se eligieron con la semilla 42. ¿Cuánto cambia el resultado si son otros, o si se presentan en otro orden?
 
@@ -107,7 +107,7 @@ python src/run_final.py evaluar --final --quien "Hugo Toja"
 
 ## Brais
 
-### B1 · Fine-tuning de un encoder en español (`12_finetuning_encoder`)
+### B1 · Fine-tuning de un encoder en español (`13_finetuning_encoder`) — ✅ hecho por Rodrigo (BETO y XLM-R; MarIA ya no tiene pesos publicados)
 
 **Por qué.** Todo el proyecto es TF-IDF más prompting; no hay **ningún modelo afinado**, y es la técnica central de la asignatura que falta. Además, el baseline oficial de los organizadores es un BERT (0,7321).
 
@@ -121,7 +121,7 @@ python src/run_final.py evaluar --final --quien "Hugo Toja"
 
 **Opcional.** QLoRA sobre Qwen3-8B con el mismo split, como punto medio entre encoder y LLM.
 
-### B2 · Sondas lineales sobre representaciones (`13_sondas`)
+### B2 · Sondas lineales sobre representaciones (`18_sondas_lineales`) — ✅ hecho
 
 **Pregunta.** ¿Dónde está la información de «Fake» dentro del modelo, y basta con un clasificador lineal encima?
 

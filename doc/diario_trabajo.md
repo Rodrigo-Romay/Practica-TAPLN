@@ -366,7 +366,7 @@ El diario se reconstruye con el historial de commits (`git log --all`) y con las
 
 **Estado.**
 - El núcleo del proyecto está completo, congelado y **evaluado en test** (Gemma F1 0,857, AUC 0,951; char-SVM F1 0,649, AUC 0,816).
-- La calibración de probabilidades (tarea H2) está hecha salvo la *contextual calibration*.
+- La calibración de probabilidades (tarea H2) está hecha; la *contextual calibration* dio un resultado negativo (entrada del 16-12).
 - El diseño 2×2 (tarea H1) está hecho y analizado en la rama `feature/Estilo2x2` (entrada del 15-12).
 
 **Plan.** A partir de aquí el objetivo es **explorar técnicas y entender el comportamiento del modelo**, no subir la nota. Las tareas y su reparto están en `doc/tareas_equipo.md`:
@@ -374,8 +374,8 @@ El diario se reconstruye con el historial de commits (`git log --all`) y con las
 | Quién | Tareas |
 |---|---|
 | Hugo | ✅ Evaluación final; ✅ calibración (ECE, *temperature scaling*); ✅ estilo frente a antigüedad (2×2); ✅ *contextual calibration* (resultado negativo, entrada del 16-12) |
-| Rodrigo | Memorización con un modelo de la familia Gemma, cruzada con los aciertos del clasificador; sensibilidad a la selección y el orden de los ejemplos few-shot |
-| Brais | Fine-tuning de un encoder en español (BETO o MarIA); sondas lineales sobre estados ocultos y embeddings |
+| Rodrigo | ✅ Memorización y conocimiento del hecho con Gemma (entrada del 15-12); ✅ sensibilidad a la selección y el orden de los ejemplos few-shot (16-12); ✅ fine-tuning de un encoder, BETO y XLM-R (16-12, asignado a Brais) |
+| Brais | ✅ Sondas lineales sobre BGE-M3 y las capas de Gemma (notebook 18); ✅ clasificación selectiva (notebook 11) y ensemble de LLMs (notebook 17), fuera del plan inicial. Entradas del diario pendientes |
 | Opcional | RAG con verificadores (*claim retrieval*); mini app o API de demostración |
 
 ## 15-12-2026 · Memorización y conocimiento del hecho con Gemma (`notebooks/10_memorizacion_gemma.ipynb`, rama `feature/Memorizacion`)
