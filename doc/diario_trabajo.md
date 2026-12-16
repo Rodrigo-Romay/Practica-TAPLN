@@ -470,3 +470,40 @@ El diario se reconstruye con el historial de commits (`git log --all`) y con las
 - No se adopta ni la *contextual calibration* ni el aviso de fecha: la configuración congelada no cambia.
 - La tarea H2 queda cerrada, con la *contextual calibration* como resultado negativo.
 - **Limitaciones:** un solo modelo, prompt y conjunto de ejemplos; dev es donde se eligió la configuración; el sesgo contextual se estima con 3 entradas; `originales` tiene 44 noticias; «solo titular» mezcla falta de información con un formato distinto al de los ejemplos few-shot.
+
+## 16-12-2026 · Fine-tuning de un encoder en español: BETO y XLM-R (`notebooks/13_finetuning_encoder.ipynb`, rama `feature/FinetuningEncoder`)
+
+**Contexto.** Tarea B1 (asignada a Brais; la hizo Rodrigo). El proyecto no tenía ningún modelo afinado, que es la técnica de referencia en clasificación de texto (el *baseline* oficial de FakeDeS es un BERT, F1 0,7321). La pregunta: un encoder afinado con las 676 noticias de train, ¿se comporta como el char-SVM (aprende estilo y se hunde con el texto reescrito) o como el LLM (aguanta)?
+
+**Qué se hizo.**
+- **Modelos:** BETO (`dccuchile/bert-base-spanish-wwm-cased`) y XLM-RoBERTa base como comparación. MarIA ya no tiene pesos publicados en Hugging Face.
+- **Selección sin tocar dev ni test:** `GroupKFold` de 5 pliegues sobre train (grupos del EDA), lr {2e-5, 4e-5} × 1-5 épocas, por AUC medio de validación.
+- **Modelos finales:** 3 semillas con la configuración elegida; se compara la media de sus `logit_diff`. Entrenados con train puntúan dev, dev_corto, sintéticos, originales y dev_reescrito; entrenados con train + dev puntúan test (descriptivo, uso registrado).
+- Misma entrada que el SVM (`preprocessing.prepare`), truncada a 512 tokens (el 35 % de train la supera). AdamW, *warmup* del 10 %, lotes de 16, fp16, umbral 0.
+- `src/finetune_encoder.py` (nuevo, reanudable) y `tests/test_finetune_encoder.py`. A `two_by_two` de `src/evaluate_recent.py` se le añadió `systems_to_use` (por defecto, igual que antes).
+- Kaggle 2×T4, 54 min. Resultados en `results/finetuning/`; las tablas se regeneraron en local con las mismas puntuaciones y coinciden exactamente.
+
+**Descubrimientos.**
+
+| AUC | char-SVM | BETO | XLM-R | Gemma |
+|---|---|---|---|---|
+| Validación cruzada en train | | 0,959 ± 0,025 | 0,906 ± 0,021 | |
+| dev | 0,886 | 0,938 | 0,889 | 0,988 |
+| dev_corto | 0,716 | 0,859 | 0,737 | 0,976 |
+| dev_reescrito | 0,533 | 0,613 | 0,559 | 0,921 |
+| originales | 0,616 | 0,829 | 0,776 | 0,897 |
+| sintéticos | 0,604 | 0,709 | 0,645 | 0,794 |
+| Caída al reescribir (pareada) | 0,229 | **0,248** | 0,180 | 0,055 |
+| Test: F1 Fake / AUC | 0,649 / 0,816 | 0,758 / 0,832 | 0,674 / 0,808 | 0,857 / 0,951 |
+
+- **Configuración:** BETO, lr 4e-5 y 4 épocas (curva plana desde la época 2). XLM-R, lr 2e-5 y 5 épocas: elige el máximo de la rejilla y sigue subiendo, así que probablemente le faltaban épocas. Entre semillas, BETO varía 0,930-0,939 en dev.
+- **BETO mejora al SVM**, sobre todo en texto corto (dev_corto +0,14, originales +0,21), pero queda lejos de Gemma. XLM-R empata con el SVM.
+- **Aprende estilo, como el SVM:** al reescribir dev pierde 0,248 [0,145; 0,359] de AUC, frente a 0,229 del SVM y 0,055 de Gemma, y en dev_reescrito queda casi al azar (0,613 [0,512; 0,707]). El efecto de antigüedad es nulo (−0,032), al contrario que en Gemma (+0,103).
+- **Con umbral 0 no sirve en texto corto:** marca Fake el 73 % de dev_corto y el 98 % de originales (lo real es el 48 % y el 50 %), como el SVM.
+- **No complementa a Gemma:** falla en otras noticias (phi 0,18 en dev), pero la media de puntuaciones tipificadas no mejora (AUC dev −0,003 [−0,010; 0,004]; F1 dev_corto −0,049, significativo).
+- **Test (descriptivo):** BETO supera al *baseline* BERT de FakeDeS (F1 0,758 frente a 0,7321) y al SVM en F1, no en AUC (IC solapados). La sonda lineal sobre la capa 39 de Gemma (`notebooks/18_sondas_lineales.ipynb`, de Brais) supera a los dos encoders en todos los conjuntos.
+
+**Decisiones.**
+- El fine-tuning es la mejora natural del SVM, pero hereda su problema: aprende la forma de escribir de las noticias falsas de train, no su contenido. Refuerza la conclusión del 2×2: lo que separa al LLM es que no depende del estilo.
+- No cambia la configuración congelada ni se añade al sistema.
+- **Limitaciones:** rejilla pequeña (2 tasas, hasta 5 épocas), truncado a 512 tokens, una sola partición de validación cruzada y modelos *base*.
