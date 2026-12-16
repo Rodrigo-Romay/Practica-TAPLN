@@ -407,3 +407,40 @@ El diario se reconstruye con el historial de commits (`git log --all`) y con las
 - El 0,988 de dev **no se debe a memorización literal** y solo en pequeña parte al conocimiento de los hechos: el clasificador sigue en ≈ 0,98 donde menos conoce. La caída en los conjuntos recientes encaja mejor con el cambio de estilo y distribución, lo que da más peso a la tarea 2×2 de estilo frente a antigüedad.
 - No cambia la configuración congelada.
 - **Limitaciones:** control solo de medios españoles; cuartiles de unas 72 noticias con AUC cerca de 1 (IC anchos); la pregunta mide lo que el modelo *dice* saber.
+
+## 16-12-2026 · Sensibilidad del few-shot a la selección y al orden de los ejemplos (`notebooks/12_sensibilidad_fewshot.ipynb`, rama `feature/SensibilidadFewshot`)
+
+**Contexto.** Tarea R2. El sistema congelado usa un único juego de 8 ejemplos (semilla 42, orden Fake, True, Fake, True…) y se eligió en dev con él. Faltaba saber si el resultado depende de esa elección, y si hay sesgo de recencia (que la etiqueta del último ejemplo arrastre la respuesta).
+
+**Qué se hizo.**
+- **9 variantes de `gemma4-31b`** (prompt `base`, k = 8) sobre las 290 noticias de dev:
+  - `s42_FT`: la congelada, como control.
+  - 4 órdenes de los mismos ejemplos: TF, FFFFTTTT, TTTTFFFF y al azar.
+  - 4 semillas más (1-4), con otros 8 ejemplos cada una.
+- `src/fewshot_sensibilidad.py` construye las variantes con el mismo código que la configuración congelada (mismo `prompt_id` para `s42_FT`).
+- **`PrefixScorer` reutiliza la caché KV del prefijo común** (sistema + ejemplos, ~2.200 tokens de ~2.700) y solo pasa la noticia por el modelo. Se comprueba contra la pasada completa en las primeras noticias y se desactiva sola si no coincide o falta memoria.
+- `src/analisis_fewshot.py`: métricas con IC, variación frente al IC, bootstrap pareado, estabilidad por noticia y ensemble.
+- Kaggle 2×T4, 3 h 15 min. Resultados en `results/sensibilidad/`.
+
+**Descubrimientos.**
+
+| | AUC | F1 Fake | % Fake |
+|---|---|---|---|
+| `s42_FT` (congelada) | 0,988 | 0,942 | 47,9 % |
+| 5 semillas (orden FT) | 0,986-0,989 | 0,942-0,956 | 46,6-47,9 % |
+| 5 órdenes (semilla 42) | 0,986-0,988 | 0,939-0,952 | 46,2-47,9 % |
+| IC 95 % de una ejecución | ±0,009 | ±0,029 | |
+| Media de 5 semillas | 0,988 | 0,946 | 47,6 % |
+
+- **Reproducción:** `s42_FT` da 0 predicciones distintas frente a la congelada (Spearman 0,9999). La caché del prefijo coincide con la pasada completa (Δ `logit_diff` ≤ 0,14 sobre valores de ±24) y va unas 4 veces más rápida (3,1 frente a 12,8 s por noticia). En `s1_FT` no cupo en la T4 y se puntuó entera.
+- **La semilla 42 no fue afortunada:** las otras semillas no comparten ningún ejemplo con ella y quedan dentro del ruido (bootstrap pareado, todos los p > 0,14). La 42 comparte el F1 más bajo de las cinco.
+- **No hay sesgo de recencia:** con el último ejemplo Fake, el % Fake es incluso algo menor (46,6 % frente a 47,6 %, unas 3 noticias).
+- **Por noticia:** el 96,6 % recibe la misma predicción en las 9 variantes. Solo 10 noticias (3,4 %, 8 de ellas True) dependen del prompt, casi todas deportivas o de espectáculos con `*NUMBER*`. Otras 9 (7 Fake) fallan siempre.
+- **El ensemble de prompts no compensa:** misma AUC y +1 noticia acertada a cambio de 5 veces más inferencia.
+
+**Decisiones.**
+- La configuración congelada es **robusta a la elección y al orden de los ejemplos**. La variación entre prompts (AUC ±0,003) es menor que la incertidumbre de dev y que el efecto de k (k = 0 → 8: 0,981 → 0,988).
+- La caída de dev a test **no se debe a una semilla afortunada**: queda atribuida al cambio de dominio.
+- No cambia nada de la configuración.
+- La caché del prefijo queda disponible para cualquier experimento con few-shot fijo.
+- **Limitaciones:** solo dev, un modelo, 5 semillas y 5 órdenes; no se ha buscado el peor caso.
