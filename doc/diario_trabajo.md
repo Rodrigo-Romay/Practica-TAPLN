@@ -286,7 +286,7 @@ El diario se reconstruye con el historial de commits (`git log --all`) y con las
 - No cambia la configuración congelada.
 - **Limitaciones:** control solo de medios españoles; cuartiles de unas 72 noticias con AUC cerca de 1 (IC anchos); la pregunta mide lo que el modelo *dice* saber.
 
-## 16-12-2026 · Sensibilidad del few-shot a la selección y al orden de los ejemplos (`notebooks/11_sensibilidad_fewshot.ipynb`, rama `feature/SensibilidadFewshot`)
+## 16-12-2026 · Sensibilidad del few-shot a la selección y al orden de los ejemplos (`notebooks/12_sensibilidad_fewshot.ipynb`, rama `feature/SensibilidadFewshot`)
 
 **Contexto.** Tarea R2. El sistema congelado usa un único juego de 8 ejemplos (semilla 42, orden Fake, True, Fake, True…) y se eligió en dev con él. Faltaba saber si el resultado depende de esa elección, y si hay sesgo de recencia (que la etiqueta del último ejemplo arrastre la respuesta).
 
