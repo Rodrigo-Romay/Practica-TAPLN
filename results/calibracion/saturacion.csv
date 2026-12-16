@@ -1,0 +1,6 @@
+conjunto,"% saturadas (p<0,01 o >0,99)",% Fake predicho (umbral 0),% Fake real,confianza media en aciertos,confianza media en errores
+dev,0.986,0.479,0.479,22.235,11.673
+test,0.983,0.406,0.5,22.633,15.797
+dev_corto,0.979,0.514,0.479,20.558,13.185
+originales,0.886,0.477,0.5,17.621,9.931
+sinteticos,0.972,0.583,0.5,18.783,16.09
