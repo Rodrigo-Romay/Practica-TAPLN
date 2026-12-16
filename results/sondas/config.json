@@ -1,0 +1,17 @@
+{
+  "gemma": "google/gemma-4-31B-it",
+  "bge": "BAAI/bge-m3",
+  "versiones": {
+    "torch": "2.11.0+cu130",
+    "transformers": "5.27.1",
+    "accelerate": "1.16.0",
+    "bitsandbytes": "0.51.0",
+    "sentence-transformers": "6.3.0",
+    "scikit-learn": "1.6.1"
+  },
+  "capa_dev": 39,
+  "cache_bge": "bge_5b96ef06c0662312",
+  "cache_gemma": "gemma_af744170a6ec891c",
+  "C": 0.01,
+  "prompt": "base_k0"
+}
