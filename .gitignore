@@ -255,3 +255,13 @@ results/rag/*.npy
 # Sensibilidad del few-shot (cuestan GPU de Kaggle; el notebook 12 los reutiliza)
 !results/sensibilidad/
 results/sensibilidad/*.zip
+
+# Fine-tuning del encoder (cuestan GPU de Kaggle; el notebook 13 los reutiliza)
+!results/finetuning/
+results/finetuning/*.zip
+
+# Calibración de probabilidades (notebook 07) y sensibilidad a la entrada (notebook 08)
+!results/calibracion/
+results/calibracion/*.zip
+!results/sensibilidad_entrada/
+results/sensibilidad_entrada/*.zip
