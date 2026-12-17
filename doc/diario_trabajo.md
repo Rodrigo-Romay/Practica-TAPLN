@@ -503,7 +503,7 @@ El diario se reconstruye con el historial de commits (`git log --all`) y con las
 
 **Decisiones.**
 - La configuración congelada es **robusta a la elección y al orden de los ejemplos**. La variación entre prompts (AUC ±0,003) es menor que la incertidumbre de dev y que el efecto de k (k = 0 → 8: 0,981 → 0,988).
-- La caída de dev a test **no se debe a una semilla afortunada**: queda atribuida al cambio de dominio.
+- La caída de dev a test **no se debe a una semilla afortunada**. Quedan el cambio de dominio y el optimismo de haber elegido modelo y prompt en dev, que este experimento no separa.
 - No cambia nada de la configuración.
 - La caché del prefijo queda disponible para cualquier experimento con few-shot fijo.
 - **Limitaciones:** solo dev, un modelo, 5 semillas y 5 órdenes; no se ha buscado el peor caso.
