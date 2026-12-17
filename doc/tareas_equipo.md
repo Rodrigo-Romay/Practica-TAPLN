@@ -21,7 +21,7 @@
 | **Hugo** | ✅ Evaluación final, ✅ estilo frente a antigüedad (2×2), ✅ calibración, ✅ sensibilidad a la entrada | Poca | 07, 08 |
 | **Rodrigo** | ✅ Memorización con Gemma, ✅ sensibilidad del few-shot, ✅ fine-tuning de un encoder (era de Brais) | Sí | 10, 12, 13 |
 | **Brais** | ✅ Sondas sobre representaciones, ✅ clasificación selectiva, ✅ ensemble de LLMs | Sí | 11, 17, 18 |
-| **Quien acabe antes** | RAG con verificadores, mini app o API | Opcional | 14 |
+| **Quien acabe antes** | ✅ RAG con verificadores (Rodrigo), mini app o API | Opcional | 14 |
 | **Todos** | Diario, memoria y presentación | – | – |
 
 ---
@@ -135,7 +135,7 @@ python src/run_final.py evaluar --final --quien "Hugo Toja"
 
 ## Opcionales (quien acabe antes)
 
-### O1 · RAG con verificadores (`14_rag_verificadores`)
+### O1 · RAG con verificadores (`14_rag_verificadores`) — ✅ hecho por Rodrigo
 El notebook 05 descartó Wikipedia y dejó escrito que «haría falta otra fuente (verificadores)». Ya tenemos 262 desmentidos en `data/recent/recent.csv`.
 
 - Indexarlos con bge-m3 y reutilizar la interfaz `EvidenceSource` de `src/rag/evidence.py`.

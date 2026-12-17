@@ -14,7 +14,7 @@ El diario se reconstruye con el historial de commits (`git log --all`) y con las
 
 **Decisiones.**
 - Flujo de ramas: `feature/<tarea>` → `develop` → `main`, con *merge* `--no-ff`.
-- `data/` (salvo `raw/`), `doc/` y la mayoría de `results/` no se versionan.
+- `data/` (salvo `raw/`), `doc/` y la mayoría de `results/` no se versionan. Más adelante se versionaron `doc/` y los resultados de cada experimento; `data/processed` y `data/recent` siguen fuera.
 
 ## 21-10-2026/28-10-2026 · Análisis exploratorio del corpus (`notebooks/01_eda.ipynb`, rama `feature/EDA`)
 
@@ -376,7 +376,7 @@ El diario se reconstruye con el historial de commits (`git log --all`) y con las
 | Hugo | ✅ Evaluación final; ✅ calibración (ECE, *temperature scaling*); ✅ estilo frente a antigüedad (2×2); ✅ *contextual calibration* (resultado negativo, entrada del 16-12) |
 | Rodrigo | ✅ Memorización y conocimiento del hecho con Gemma (entrada del 15-12); ✅ sensibilidad a la selección y el orden de los ejemplos few-shot (16-12); ✅ fine-tuning de un encoder, BETO y XLM-R (16-12, asignado a Brais) |
 | Brais | ✅ Sondas lineales sobre BGE-M3 y las capas de Gemma (notebook 18); ✅ clasificación selectiva (notebook 11) y ensemble de LLMs (notebook 17), fuera del plan inicial. |
-| Opcional | RAG con verificadores (*claim retrieval*); mini app o API de demostración |
+| Opcional | ✅ RAG con verificadores (*claim retrieval*, notebook 14, entrada del 17-12; hecho por Rodrigo); mini app o API de demostración, sin hacer |
 
 ## 15-12-2026 · Memorización y conocimiento del hecho con Gemma (`notebooks/10_memorizacion_gemma.ipynb`, rama `feature/Memorizacion`)
 
@@ -570,3 +570,35 @@ El diario se reconstruye con el historial de commits (`git log --all`) y con las
 - El fine-tuning es la mejora natural del SVM, pero hereda su problema: aprende la forma de escribir de las noticias falsas de train, no su contenido. Refuerza la conclusión del 2×2: lo que separa al LLM es que no depende del estilo.
 - No cambia la configuración congelada ni se añade al sistema.
 - **Limitaciones:** rejilla pequeña (2 tasas, hasta 5 épocas), truncado a 512 tokens, una sola partición de validación cruzada y modelos *base*.
+
+## 17-12-2026 · RAG con desmentidos de verificadores (`notebooks/14_rag_verificadores.ipynb`, rama `feature/RagVerificadores`)
+
+**Contexto.** Tarea opcional O1 (Rodrigo). El RAG B (notebook 05) se descartó porque Wikipedia no cubre estas noticias, y quedó escrito que haría falta otra fuente: verificadores. Ya teníamos los 262 desmentidos de Newtral, EFE Verifica y Maldita descargados para los conjuntos recientes. La pregunta: en las noticias posteriores al corte de Gemma, donde más falla, ¿le ayuda ver los desmentidos más parecidos? ¿Y le perjudican los irrelevantes?
+
+**Qué se hizo.**
+- Sistema congelado (`gemma4-31b`, 8 ejemplos fijos, umbral 0) con el prompt y el formato de evidencias del RAG B. Base: los 262 desmentidos (titular + texto, sin restos de CSS), indexados con BGE-M3; se pasan los 3 más parecidos.
+- **Cuatro sistemas:** `congelado` (puntuaciones ya guardadas); `sin_evidencia` (mismo prompt de evidencias con «ninguna», para separar el efecto del prompt); `verificadores` (los 3 desmentidos más parecidos **excluyendo siempre el de origen** de cada Fake, que si no es fuga directa); y `estricta` (excluye además los casi duplicados del de origen, coseno ≥ 0,80 entre desmentidos).
+- **Conjuntos:** originales (44) y sintéticos (108), que la base cubre, y dev (290) como control de evidencias irrelevantes (noticias de 2018-2021 frente a desmentidos de 2026). Test no se usa.
+- Se mide el **AUC de «solo recuperación»** (el coseno del primer desmentido como puntuación), porque la base solo tiene desmentidos y la similitud puede delatar la clase por sí sola.
+- `src/rag_verificadores.py` (nuevo, reanudable, con la caché del prefijo de R2) y `tests/test_rag_verificadores.py` (6 tests). Kaggle 2×T4, 1 h 42 min. La caché se desactivó sola en una de las 8 ejecuciones (Δ 0,289 > 0,25), que se puntuó con la pasada completa. Resultados en `results/rag_verificadores/`.
+
+**Descubrimientos.**
+
+| AUC | congelado | sin_evidencia | verificadores | Solo recuperación |
+|---|---|---|---|---|
+| dev | 0,988 | 0,986 | 0,987 | 0,566 |
+| originales | 0,897 | 0,903 | **0,946** | 0,791 |
+| sintéticos | 0,794 | 0,809 | **0,840** | 0,795 |
+
+- **Frente al congelado, el AUC sube en los recientes:** originales +0,050 [0,004; 0,110] y sintéticos +0,046 [0,000; 0,090].
+- **Pero la parte atribuible a las evidencias no es significativa:** con el mismo prompt (`verificadores − sin_evidencia`), +0,043 [−0,009; 0,107] y +0,031 [−0,010; 0,075], p = 0,14 en ambos. El cambio de prompt ya aporta +0,006 y +0,015.
+- **La recuperación sola delata la clase** (AUC 0,79 en los dos recientes): aunque se quite el de origen, las Fake se parecen más a algún desmentido que las True. Muchas veces el primero es otro desmentido del mismo bulo (otro verificador o un recopilatorio del tipo «los bulos sobre el voto por correo este 29N»), sobre todo en sintéticos.
+- **`estricta` no cambia nada:** cambia la lista en 3 de 152 noticias y las métricas son idénticas. El umbral de 0,80 junta versiones del mismo bulo, pero no los recopilatorios.
+- **A qué clase mueve:** en originales las Fake suben y las True bajan (lo deseable). En sintéticos suben las dos y 6 True pasan a Fake (ninguna al revés). Los errores nuevos son True con un desmentido del mismo tema pero de otro hecho: el modelo toma «hay un desmentido sobre este tema» como señal de falsedad. El efecto crece con el coseno.
+- Con umbral 0: el F1 de originales sube de 0,837 a 0,905; en sintéticos no cambia (0,752 → 0,754) y el porcentaje de predicciones Fake pasa del 58 % al 63 %.
+- **dev:** sin efecto (AUC −0,001 [−0,004; 0,002], el mismo F1). Las evidencias irrelevantes no perjudican.
+
+**Decisiones.**
+- Primer RAG de evidencias con alguna mejora, pero no se puede atribuir con seguridad a leer la evidencia: parte viene del prompt y parte de la señal de tema que da una base hecha solo de desmentidos. Para un uso real haría falta también una base de noticias verificadas como ciertas, filtro por fecha y tratar los recopilatorios.
+- No cambia el sistema congelado: test (2018-2021) no está cubierto por esta base.
+- **Limitaciones:** conjuntos pequeños (44 y 108), una sola base de 262 desmentidos y ningún filtro de fecha.

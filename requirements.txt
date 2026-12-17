@@ -11,7 +11,7 @@ seaborn
 jupyter
 ipykernel           # kernel para notebooks en VS Code
 
-# --- Modelos transformer (BETO / RoBERTa-bne): descomentar al llegar ---
+# --- Modelos transformer: los tests (tests/fakes.py, fine-tuning, caché del prompt) usan torch y transformers ---
 # torch             # en Windows con GPU, instalar antes desde pytorch.org
 # transformers
 # datasets
