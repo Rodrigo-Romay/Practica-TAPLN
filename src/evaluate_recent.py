@@ -6,7 +6,7 @@ dev_reescrito.csv (noticias de dev pasadas por el generador de los sintéticos; 
   python src/evaluate_recent.py evaluar    # local, CPU: LLM frente a char-SVM y frente a dev
 
 No se ajusta nada: modelo, prompt, ejemplos y umbrales salen de results/final/config_final.json, los
-ejemplos few-shot son los mismos del cuaderno 03 y el SVM se entrena solo con train, para poder
+ejemplos few-shot son los mismos del notebook 03 y el SVM se entrena solo con train, para poder
 compararlo con dev. No usa las etiquetas de test.
 
 Referencias:
@@ -42,7 +42,7 @@ import preprocessing as pp      # noqa: E402
 SETS = ("sinteticos", "originales", "dev_reescrito")
 SHORT = "dev_corto"
 REWRITTEN = "dev_reescrito"
-EXAMPLE_SEED, EXAMPLE_WORDS = 42, 150   # los del cuaderno 03
+EXAMPLE_SEED, EXAMPLE_WORDS = 42, 150   # los del notebook 03
 CHECK_N = 10                            # noticias de dev para comprobar que se reproduce la puntuación
 N_BOOT = 2000
 

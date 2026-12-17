@@ -76,14 +76,14 @@ def style_features(headline: str, body: str) -> dict:
     }
 
 
-# Términos discriminativos - ¿Que palabras alejan más fake y true?
+# Términos discriminativos: ¿qué palabras separan más Fake y True?
 
 def log_odds_z(X_pos, X_neg, alpha: float = 0.5):
     """Log-odds con prior de Dirichlet uniforme y z-score.
 
     X_pos, X_neg: matrices dispersas de conteos (documentos × términos). Devuelve (log_odds, z).
     
-    A mayor z-score, el término analizado es mas discriminativo 
+    A mayor z-score, más discriminativo es el término 
     """
     # Veces que aparece cada término en cada clase (suma por columnas) + suavizado alpha,
     # para evitar divisiones por cero y que los términos raros den valores extremos

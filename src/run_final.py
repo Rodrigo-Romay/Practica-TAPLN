@@ -1,4 +1,4 @@
-"""Ejecución final sobre test: se puntúa y se evalúa UNA SOLA VEZ con la configuración congelada.
+"""Ejecución final sobre test: se puntúa y se evalúa una sola vez con la configuración congelada.
 
 La configuración (`results/final/config_final.json`) la escribe `06_calibracion` con decisiones tomadas
 solo con dev y leave-topic-out. Pasos (desde la raíz del proyecto):

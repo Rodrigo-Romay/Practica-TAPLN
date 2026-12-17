@@ -1,4 +1,4 @@
-"""Fine-tuning de un encoder en español para clasificar Fake / True (tarea B1).
+"""Fine-tuning de un encoder en español para clasificar Fake / True.
 
 Pregunta: un modelo afinado con las 676 noticias de train, ¿se comporta como el char-SVM (aprende
 estilo y se hunde con el texto reescrito) o como el LLM (aguanta)?
