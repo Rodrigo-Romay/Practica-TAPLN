@@ -14,7 +14,7 @@ El diario se reconstruye con el historial de commits (`git log --all`) y con las
 
 **Decisiones.**
 - Flujo de ramas: `feature/<tarea>` → `develop` → `main`, con *merge* `--no-ff`.
-- `data/` (salvo `raw/`), `doc/` y la mayoría de `results/` no se versionan.
+- `data/` (salvo `raw/`), `doc/` y la mayoría de `results/` no se versionan. Más adelante se versionaron `doc/` y los resultados de cada experimento; `data/processed` y `data/recent` siguen fuera.
 
 ## 21-10-2026/28-10-2026 · Análisis exploratorio del corpus (`notebooks/01_eda.ipynb`, rama `feature/EDA`)
 

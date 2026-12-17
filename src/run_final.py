@@ -1,6 +1,6 @@
 """Ejecución final sobre test: se puntúa y se evalúa UNA SOLA VEZ con la configuración congelada.
 
-La configuración (`results/final/config_final.json`) la escribe `07_calibracion` con decisiones tomadas
+La configuración (`results/final/config_final.json`) la escribe `06_calibracion` con decisiones tomadas
 solo con dev y leave-topic-out. Pasos (desde la raíz del proyecto):
 
   python src/run_final.py puntuar                 # GPU (Kaggle): puntúa test con cada sistema; reanudable
@@ -30,7 +30,7 @@ MARCA = "FINAL"   # prefijo de la nota en el registro de uso de test
 
 
 def default_config() -> dict:
-    """Configuración de partida (zero-shot con los dos finalistas). `07_calibracion` la sustituye."""
+    """Configuración de partida (zero-shot con los dos finalistas). `06_calibracion` la sustituye."""
     return {
         "fecha": date.today().isoformat(),
         "elegido_con": "PENDIENTE: valores por defecto, sin pasar por 07_calibracion",
