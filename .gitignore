@@ -265,3 +265,7 @@ results/finetuning/*.zip
 results/calibracion/*.zip
 !results/sensibilidad_entrada/
 results/sensibilidad_entrada/*.zip
+
+# RAG con verificadores (cuestan GPU de Kaggle; el notebook 14 los reutiliza)
+!results/rag_verificadores/
+results/rag_verificadores/*.zip
