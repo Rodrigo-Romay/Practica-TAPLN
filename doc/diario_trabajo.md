@@ -332,7 +332,7 @@ El diario se reconstruye con el historial de commits (`git log --all`) y con las
 
 ## 15-12-2026 · ¿Se complementan los modelos? (`src/complementariedad.py`, rama `feature/Complementariedad`)
 
-**Qué se hizo.** Solo dev y puntuaciones ya guardadas (CPU, sin test). Se compararon cinco modelos con el mismo prompt `base` y sin ejemplos (Gemma 4 de 31B, Qwen3 de 27B, Gemma 3 de 12B, Llama 3.1 de 8B y Qwen3 de 8B) y las dos mejores configuraciones con ejemplos (Gemma 4 congelada y Qwen3 de 27B con prompt detallado, k = 8). Decisión con umbral 0.
+**Qué se hizo.** Solo dev y puntuaciones ya guardadas (CPU, sin test). Se compararon cinco modelos con el mismo prompt `base` y sin ejemplos (Gemma 4 de 31B, Qwen3.8 de 27B, Gemma 3 de 12B, Llama 3.1 de 8B y Qwen3 de 8B) y las dos mejores configuraciones con ejemplos (Gemma 4 congelada y Qwen3.8 de 27B con prompt detallado, k = 8). Decisión con umbral 0.
 
 **Descubrimientos.**
 - **Los errores no se complementan, se comparten.** La correlación (phi) entre los errores de los modelos zero-shot va de 0,20 a 0,54. Si cada modelo fallara con independencia, esperaríamos 4,7 noticias que fallen 3 o más de los 5 modelos y hay **24**; fallan los 5 a la vez **5 noticias** (esperadas: casi 0).
