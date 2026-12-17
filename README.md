@@ -2,7 +2,7 @@
 
 Práctica de **Técnicas Avanzadas de Procesamiento del Lenguaje Natural**. Equipo: Hugo Toja, Rodrigo Romay y Brais Fojo.
 
-Clasificamos noticias en español como **Fake** o **True** con el corpus FakeDeS (IberLEF 2021). Comparamos *baselines* clásicos (TF-IDF + SVM), LLM abiertos con *prompting* y *few-shot*, dos variantes de RAG y un encoder afinado. Después estudiamos **por qué funciona el mejor sistema**: si depende de la memorización, del conocimiento de los hechos o del estilo del corpus.
+Clasificamos noticias en español como **Fake** o **True** con el corpus FakeDeS (IberLEF 2021). Comparamos *baselines* clásicos (TF-IDF + SVM), LLM abiertos con *prompting* y *few-shot*, tres variantes de RAG y un encoder afinado. Después estudiamos **por qué funciona el mejor sistema**: si depende de la memorización, del conocimiento de los hechos o del estilo del corpus.
 
 La métrica oficial es el **F1 de la clase Fake**. El mejor sistema de la competición sacó 0,7666.
 
@@ -22,7 +22,7 @@ Test se evaluó **una sola vez** con la configuración congelada. Las evaluacion
 
 ## Qué hemos aprendido
 
-- **El LLM con *few-shot* es claramente el mejor.** Supera al SVM en +0,21 de F1 en test. Recuperar ejemplos parecidos de train (RAG) no lo mejora, Wikipedia no tiene evidencias útiles para estas noticias y los *ensembles* con otros modelos tampoco ganan de forma significativa. Los errores que quedan son noticias difíciles para todos los modelos, algunas con etiqueta discutible.
+- **El LLM con *few-shot* es claramente el mejor.** Supera al SVM en +0,21 de F1 en test. Recuperar ejemplos parecidos de train (RAG) no lo mejora, Wikipedia no tiene evidencias útiles para estas noticias y los *ensembles* con otros modelos tampoco ganan de forma significativa. Con desmentidos de verificadores como evidencia, el AUC sube en las noticias recientes (+0,05), pero la parte atribuible a las evidencias no es significativa y en parte se debe a que la base solo contiene desmentidos. Los errores que quedan son noticias difíciles para todos los modelos, algunas con etiqueta discutible.
 - **No hay memorización literal del corpus** (Min-K% Prob y continuación, AUC ≈ 0,5 frente a noticias posteriores). Sí hay algo de conocimiento de los hechos, pero el clasificador mantiene AUC 0,98 en las noticias que menos conoce.
 - **Con noticias posteriores al corte del modelo el rendimiento baja, pero sigue alto.** El AUC pasa de 0,976 en dev recortado a 0,897 en bulos reales recientes y a 0,794 en noticias sintéticas recientes.
 - **El LLM depende poco del estilo; el SVM y el encoder, mucho.** Al reescribir las noticias de dev con otro modelo (mismo contenido, otra redacción), el AUC del LLM baja 0,055, el del SVM 0,229 y el de BETO 0,248. Un modelo afinado con 676 noticias aprende sobre todo cómo están escritas las falsas del corpus.
@@ -49,6 +49,7 @@ Se leen en orden y se guardan con sus salidas. Los que necesitan GPU se ejecutar
 | [11_clasificacion_selectiva](notebooks/11_clasificacion_selectiva.ipynb) | Riesgo-cobertura: qué noticias mandar a revisión | No |
 | [12_sensibilidad_fewshot](notebooks/12_sensibilidad_fewshot.ipynb) | Sensibilidad a la selección y al orden de los ejemplos | Sí |
 | [13_finetuning_encoder](notebooks/13_finetuning_encoder.ipynb) | Fine-tuning de BETO y XLM-R; ¿aprende estilo como el SVM? | Sí |
+| [14_rag_verificadores](notebooks/14_rag_verificadores.ipynb) | RAG con desmentidos de verificadores (*claim retrieval*) en las noticias recientes | Sí |
 | [17_ensemble_llms](notebooks/17_ensemble_llms.ipynb) | *Ensemble* aprendido de Gemma y Qwen | No |
 | [18_sondas_lineales](notebooks/18_sondas_lineales.ipynb) | Sondas lineales sobre BGE-M3 y las 60 capas de Gemma | Sí |
 
