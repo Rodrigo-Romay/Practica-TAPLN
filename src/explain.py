@@ -1,7 +1,7 @@
 """Explicabilidad: atribución por oclusión de frases (LLM) y términos con más peso (TF-IDF).
 
 Oclusión: se vuelve a puntuar la noticia quitando cada frase y se mide cuánto cambia `logit_diff`.
-Es una explicación BASADA EN EL MODELO (qué frases mueven su puntuación), NO una prueba causal ni
+Es una explicación basada en el modelo (qué frases mueven su puntuación), no una prueba causal ni
 una verificación de hechos: las frases interactúan entre sí y quitar una cambia también el contexto.
 
 Este módulo no importa torch: la función de puntuación se le pasa desde fuera
@@ -63,7 +63,7 @@ def stratified_subset(df: pd.DataFrame, n: int = 100, seed: int = 42) -> pd.Data
     `df`: Id, label, pred (y opcionalmente `covid`). Se reparte a partes iguales entre las cuatro
     celdas de la matriz de confusión (TP, FP, TN, FN), de modo que los errores quedan
     sobrerrepresentados a propósito; dentro de cada celda, proporcional a COVID / no COVID si existe.
-    NO es una muestra representativa: sirve para inspeccionar casos, no para estimar métricas.
+    No es una muestra representativa: sirve para inspeccionar casos, no para estimar métricas.
     """
     d = df.copy()
     d["celda"] = np.select([(d.label == 1) & (d.pred == 1), (d.label == 0) & (d.pred == 1),
@@ -123,7 +123,7 @@ def llm_score_fn(model, tok, e: dict):
 
 
 def llm_justification(model, tok, headline: str, body: str, veredicto: str, max_new_tokens: int = 80) -> str:
-    """Justificación breve GENERADA por el LLM (opcional).
+    """Justificación breve generada por el LLM (opcional).
 
     Es texto generado a posteriori: puede no reflejar por qué el modelo puntuó así. Se muestra
     separado de la atribución por oclusión y nunca como evidencia.

@@ -18,14 +18,14 @@ import preprocessing as pp
 
 MAX_WORDS = 800   # regla del EDA: texto íntegro hasta ~800 palabras
 
-# Mantenemos el prompt original como "base"
+# Prompt de sistema principal (el de la configuración congelada)
 SYSTEM_BASE = (
     "Eres un verificador de noticias en español. Lees una noticia y decides si es verdadera o falsa. "
     "En el texto se han eliminado enlaces y nombres de medios, y las cifras aparecen como NUM. "
     "Responde con una sola palabra: Verdadera o Falsa."
 )
 
-# Creamos el prompt estructurado como "detallado"
+# Variante con criterios de verificación (en dev no mejoró a `base`)
 SYSTEM_DETALLADO = (
     "ROL: Eres un analista experto en fact-checking y detección de desinformación.\n\n"
     "OBJETIVO: Evaluar el texto periodístico proporcionado y clasificarlo estrictamente en una de dos categorías: 'Verdadera' o 'Falsa'.\n\n"
@@ -38,13 +38,13 @@ SYSTEM_DETALLADO = (
     "FORMATO DE SALIDA: Debes responder única y exclusivamente con una palabra. Sin explicaciones, sin signos de puntuación extra. Solo 'Verdadera' o 'Falsa'."
 )
 
-# Exportamos ambos en el diccionario que espera el notebook
+# Prompts disponibles por nombre
 PROMPTS = {
     "base": SYSTEM_BASE,
     "detallado": SYSTEM_DETALLADO
 }
 
-# Modificamos la variable USER para usar etiquetas claras
+# Mensaje de usuario: titular y cuerpo entre etiquetas
 USER = (
     "<titular>\n{headline}\n</titular>\n\n"
     "<cuerpo_noticia>\n{body}\n</cuerpo_noticia>\n\n"

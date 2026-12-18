@@ -8,7 +8,7 @@ Preguntas:
 
 Dos grupos de puntuaciones, todas en dev:
   - `zero-shot`: cinco modelos con el mismo prompt `base` y sin ejemplos (piloto);
-  - `mejores configuraciones`: Gemma 4 (la congelada, few-shot k = 8) y Qwen3 de 27B (prompt detallado, k = 8).
+  - `mejores configuraciones`: Gemma 4 (la congelada, few-shot k = 8) y Qwen3.8 de 27B (prompt detallado, k = 8).
 Las decisiones usan umbral 0 sobre `logit_diff`, como en el sistema congelado.
 
 Uso:  python src/complementariedad.py

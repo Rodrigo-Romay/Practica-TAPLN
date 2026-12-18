@@ -1,4 +1,4 @@
-"""Análisis de la sensibilidad del few-shot (tarea R2; solo CPU, a partir de los CSV de puntuaciones).
+"""Análisis de la sensibilidad del few-shot (solo CPU, a partir de los CSV de puntuaciones).
 
 Preguntas:
   - ¿Cuánto varían AUC, F1 y % de predicciones Fake al cambiar los ejemplos (semilla) o su orden?

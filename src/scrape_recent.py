@@ -2,7 +2,7 @@
 
 - True: portadas RSS de medios generalistas (texto completo del artículo).
 - Fake: artículos de verificadores (Maldita, Newtral, EFE Verifica) que desmienten un bulo.
-  OJO: son el desmentido, no el bulo en sí; el registro es distinto al de una noticia falsa
+  Ojo: son el desmentido, no el bulo en sí; el registro es distinto al de una noticia falsa
   (hablan *sobre* la afirmación). Sirven bien como control de memorización (solo importa que
   el texto sea posterior al corte), pero no como evaluación de clasificación sin más cuidado.
   Se guarda `kind` para poder separarlos.
