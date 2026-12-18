@@ -1,8 +1,8 @@
 """Diseño 2×2: dev reescrito con el mismo generador que los sintéticos.
 
 Pregunta: la caída del LLM en `sinteticos` (AUC -0,18 frente a dev_corto) ¿se debe a que las noticias son
-recientes o a que el generador neutraliza el estilo? Para separarlo hace falta pasar noticias ANTIGUAS
-(dev) por el MISMO generador, prompt y parámetros:
+recientes o a que el generador neutraliza el estilo? Para separarlo hace falta pasar noticias antiguas
+(dev) por el mismo generador, prompt y parámetros:
 
                        estilo original      estilo neutralizado
     antiguo (dev)      dev_corto            dev_reescrito   <- este script

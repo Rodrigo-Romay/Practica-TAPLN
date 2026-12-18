@@ -53,7 +53,7 @@ Se leen en orden y se guardan con sus salidas. Los que necesitan GPU se ejecutar
 | [17_ensemble_llms](notebooks/17_ensemble_llms.ipynb) | *Ensemble* aprendido de Gemma y Qwen | No |
 | [18_sondas_lineales](notebooks/18_sondas_lineales.ipynb) | Sondas lineales sobre BGE-M3 y las 60 capas de Gemma | Sí |
 
-Varios análisis sin notebook propio (conjuntos recientes, diseño 2×2 de estilo frente a antigüedad, complementariedad de modelos) se ejecutan con los scripts de `src/` y están documentados en el diario.
+La numeración tiene huecos (09, 15 y 16): esos números no se llegaron a usar. Varios análisis sin notebook propio (conjuntos recientes, diseño 2×2 de estilo frente a antigüedad, complementariedad de modelos) se ejecutan con los scripts de `src/` y están documentados en el diario.
 
 ## Estructura
 

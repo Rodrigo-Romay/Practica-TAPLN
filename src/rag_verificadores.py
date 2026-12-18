@@ -1,7 +1,7 @@
-"""RAG con verificadores (tarea O1): ¿ayuda a Gemma recuperar desmentidos ya publicados?
+"""RAG con verificadores: ¿ayuda a Gemma recuperar desmentidos ya publicados?
 
 El RAG B (notebook 05) se descartó porque Wikipedia no cubre este tipo de noticias. Aquí la fuente es la
-que sí las cubre: los **262 desmentidos** de Newtral, EFE Verifica y Maldita de `data/recent/recent.csv`.
+que sí las cubre: los 262 desmentidos de Newtral, EFE Verifica y Maldita de `data/recent/recent.csv`.
 Es *claim retrieval*: buscar si la afirmación ya está verificada.
 
 Recuperación: BGE-M3 (`rag.index.STEmbedder`) sobre titular + principio de cada desmentido; consulta =
@@ -11,7 +11,7 @@ noticia con el mismo bloque y el mismo prompt de sistema que el RAG B (`llm_fews
 fijos (semilla 42, 150 palabras; como `evaluate_recent.py`) y umbral 0.
 
 Reglas contra la fuga:
-  - Se excluye **siempre** el desmentido del que salió la noticia (mismo `Link`). Las Fake de originales son el
+  - Se excluye siempre el desmentido del que salió la noticia (mismo `Link`). Las Fake de originales son el
     bulo citado dentro de ese desmentido y las de sintéticos se generaron a partir de él.
   - Condición `estricta`: además se excluyen los casi duplicados de ese desmentido (coseno ≥ `UMBRAL_DUP` con
     él), es decir, otros verificadores desmintiendo el mismo bulo. Mide cuánto viene de encontrar *el mismo

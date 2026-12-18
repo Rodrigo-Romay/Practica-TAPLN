@@ -4,14 +4,14 @@ import pandas as pd
 from sklearn.metrics import f1_score, precision_score, recall_score, roc_auc_score
 
 def predict_threshold(scores, threshold: float = 0.5) -> np.ndarray:
-    " Etiqueta base (Fake) si al puntuación supera el umbral"
+    """Fake (1) si la puntuación alcanza el umbral."""
     return (np.asarray(scores) >= threshold).astype(int)
 
 def predict_by_rank(scores, frac_fake: float = 0.5) -> np.ndarray:
-    """ Marca como Fake el 'frac_fake' de noticias con mayor puntuación.
-    A emplear com proporción justificada para balancear el corpus
-    
-    """""
+    """Marca como Fake la fracción `frac_fake` de noticias con mayor puntuación (decisión por rango).
+
+    La proporción hay que justificarla: por defecto, el 50 % de un corpus balanceado.
+    """
     scores = np.asarray(scores)
     k = int(round(len(scores) * frac_fake))
     pred = np.zeros(len(scores), dtype=int)
@@ -19,7 +19,7 @@ def predict_by_rank(scores, frac_fake: float = 0.5) -> np.ndarray:
     return pred
 
 def best_threshold(y_true, scores, grid=None) -> float:
-    """Umbral que maximiza F1 Fake. SOLO para usar con train/dev, nunca con test."""
+    """Umbral que maximiza F1 Fake. Solo para train/dev, nunca con test."""
     grid = np.linspace(0.05, 0.95, 91) if grid is None else grid
     f1s = [f1_score(y_true, predict_threshold(scores, t), zero_division=0) for t in grid]
     return float(grid[int(np.argmax(f1s))])
@@ -45,7 +45,7 @@ def evaluate(y_true, y_pred, scores=None, name: str = "") -> dict:
     return out
 
 def results_table(rows: list, round_: int=3) -> pd.DataFrame:
-    """List ade dicts de `evaluate` -> tabla ordenada por F1 Fake"""
+    """Lista de dicts de `evaluate` -> tabla ordenada por F1 Fake."""
     df = pd.DataFrame(rows)
     return df.sort_values("f1_fake", ascending=False).round(round_).reset_index(drop=True)
 
@@ -63,7 +63,7 @@ def write_submission(ids, y_pred, path, tag: str = "fakenews") -> None:
 
 
 # =====================================================================================
-# Ampliación (evaluador común). Lo anterior no se toca: lo usan los notebooks 02 y 03.
+# Evaluador común. Las funciones de arriba son las que usan los notebooks 02 y 03.
 # =====================================================================================
 import getpass
 from datetime import datetime
@@ -84,7 +84,7 @@ SATIRE_DOMAINS = ("elruinaversal.com", "eldizque.com", "censura0.com", "haynotic
 # --- Reglas de decisión ---
 
 def decide_threshold(scores, threshold: float = 0.0) -> np.ndarray:
-    """Decisión POR DEFECTO: Fake (1) si score >= umbral del modelo.
+    """Decisión por defecto: Fake (1) si score >= umbral del modelo.
 
     El umbral es el natural del modelo (0 para logit_diff y margen del SVM; 0,5 para
     probabilidades). No depende de las demás noticias ni de la proporción de Fake.
@@ -93,7 +93,7 @@ def decide_threshold(scores, threshold: float = 0.0) -> np.ndarray:
 
 
 def decide_rank(scores, frac_fake: float = 0.5, ids=None) -> np.ndarray:
-    """Decisión por RANGO (variante TRANSDUCTIVA): marca Fake la fracción `frac_fake` mejor puntuada.
+    """Decisión por rango (variante transductiva): marca Fake la fracción `frac_fake` mejor puntuada.
 
     Necesita ver todo el conjunto a la vez y supone conocida la proporción de Fake, que en test
     no está documentada: hay que etiquetarla como transductiva y acompañarla de `rank_sensitivity`.
@@ -220,7 +220,7 @@ def rank_sensitivity(y_true, scores, fracs=RANK_FRACS, ids=None, name: str = "")
 def threshold_leave_group_out(y_true, scores, groups, default: float = 0.0, grid=None) -> pd.DataFrame:
     """Para cada grupo (p. ej. tema): F1 con el umbral por defecto y con el umbral ajustado en el resto.
 
-    Mide si un umbral ajustado se traslada a un tema no visto. SOLO train/dev. `groups` (Topic)
+    Mide si un umbral ajustado se traslada a un tema no visto. Solo train/dev. `groups` (Topic)
     se usa para partir, nunca como entrada del modelo.
     """
     y, s, g = np.asarray(y_true), np.asarray(scores, dtype=float), np.asarray(groups)
@@ -260,7 +260,7 @@ def evaluate_breakdown(meta: pd.DataFrame, y_true, y_pred, scores=None, name: st
                        satira: bool = False) -> pd.DataFrame:
     """Métricas por subgrupo: COVID / no COVID, longitud y con / sin titular.
 
-    Con satira=True (dev) añade «Fake satíricas» y «Fake no satíricas», cada una frente a TODAS
+    Con satira=True (dev) añade «Fake satíricas» y «Fake no satíricas», cada una frente a todas
     las verdaderas (así el AUC mide lo bien que se separa ese tipo de Fake de las noticias reales).
     """
     y, p = np.asarray(y_true), np.asarray(y_pred)

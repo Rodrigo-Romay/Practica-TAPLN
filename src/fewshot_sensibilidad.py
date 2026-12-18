@@ -1,4 +1,4 @@
-"""Sensibilidad del few-shot fijo a la selección (semilla) y al orden de los ejemplos (tarea R2).
+"""Sensibilidad del few-shot fijo a la selección (semilla) y al orden de los ejemplos.
 
 La configuración congelada usa k = 8 ejemplos de train elegidos con semilla 42 y alternados
 Fake, True, Fake, True... (`llm.select_examples`). Aquí se puntúa dev con variantes:
@@ -7,7 +7,7 @@ Fake, True, Fake, True... (`llm.select_examples`). Aquí se puntúa dev con vari
   - misma semilla, otro orden: ¿cuánto depende de cómo se colocan? (sesgo de recencia: la
     etiqueta del último ejemplo suele arrastrar la respuesta).
 
-No toca `llm.py`, `llm_fewshot.py` ni `experiments.py`: los ejemplos salen de
+Los ejemplos salen de
 `experiments.pool_for` + `llm.select_examples`, igual que en la configuración congelada.
 
 Para ir más rápido, `PrefixScorer` reutiliza la caché KV del prefijo común (sistema + ejemplos,

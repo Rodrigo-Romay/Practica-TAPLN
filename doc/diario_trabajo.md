@@ -18,7 +18,7 @@ El diario se reconstruye con el historial de commits (`git log --all`) y con las
 
 ## 21-10-2026/28-10-2026 · Análisis exploratorio del corpus (`notebooks/01_eda.ipynb`, rama `feature/EDA`)
 
-**Qué se hizo.** Análisis exploratorio completo de FakeDeS con 12 secciones (carga, temas, fuentes, longitud, titulares vacíos, fugas léxicas, estilo, términos discriminativos, cambio de dominio, pares por evento, prueba de control, conclusiones). Código reutilizable en `src/eda_utils.py`; figuras en `results/figures/` y tablas en `results/eda/` (No subidas al repositorio).
+**Qué se hizo.** Análisis exploratorio completo de FakeDeS con 12 secciones (carga, temas, fuentes, longitud, titulares vacíos, fugas léxicas, estilo, términos discriminativos, cambio de dominio, pares por evento, prueba de control, conclusiones). Código reutilizable en `src/eda_utils.py`; figuras en `results/figures/` y tablas en `results/eda/` (no se versionan, salvo los grupos de train).
 
 **Descubrimientos.**
 - `Text` ya contiene el titular en train/dev (97-99 %), pero no en test (0,2 %): `full_text` duplica el titular en train/dev. Además train/dev traen `*NUMBER*`/`*URL*` (76-79 % de los textos) y test trae cifras reales.
@@ -217,6 +217,19 @@ El diario se reconstruye con el historial de commits (`git log --all`) y con las
 - El resultado principal es el de **umbral 0**; el de rango 50 % se informa como variante transductiva.
 - **Limitaciones para la memoria:** la caída de dev a test mezcla el optimismo de haber elegido la configuración en dev con el cambio de dominio, y no se pueden separar con estos datos. Además, en los conjuntos recientes el AUC era menor (0,79-0,90) que en test (0,951), lo que sugiere que test, anterior a 2022, sigue siendo más fácil para el modelo que noticias posteriores a su corte; las muestras recientes son pequeñas.
 
+## 11-12-2026 · Plan de exploración
+
+**Estado.** El núcleo del proyecto está completo, congelado y evaluado en test (Gemma F1 0,857, AUC 0,951; char-SVM F1 0,649, AUC 0,816).
+
+**Plan.** A partir de aquí el objetivo es explorar técnicas y entender el comportamiento del modelo, no subir la nota. El detalle de cada tarea está en `doc/tareas_equipo.md`; el resultado, en la última entrada.
+
+| Quién | Tareas planificadas |
+|---|---|
+| Hugo | Calibración de probabilidades; estilo frente a antigüedad (diseño 2×2) |
+| Rodrigo | Memorización con un modelo de la familia Gemma, cruzada con los aciertos del clasificador; sensibilidad a la selección y el orden de los ejemplos few-shot |
+| Brais | Fine-tuning de un encoder en español (BETO o MarIA); sondas lineales sobre estados ocultos y embeddings |
+| Opcional | RAG con verificadores (*claim retrieval*); mini app o API de demostración |
+
 ## 11-12-2026/15-12-2026 · Calibración de probabilidades (`notebooks/07_calibracion_probabilidades.ipynb`)
 
 **Qué se hizo.** Solo CPU y puntuaciones ya guardadas. Se compararon `p_fake` original, *temperature scaling* (`sigmoid(logit_diff / T)`) y Platt (`sigmoid(a·logit_diff + b)`), medidos con ECE (10 bins) y Brier. En dev se ajustó con validación cruzada de 5 pliegues; en el resto se aplicó el ajuste de todo dev. El 15-12 se añadieron los IC por *bootstrap* (2.000 réplicas, con diferencias emparejadas) y test, que es solo descriptivo y no interviene en ningún ajuste. Resultados en `results/calibracion/`.
@@ -240,7 +253,7 @@ El diario se reconstruye con el historial de commits (`git log --all`) y con las
 **Decisiones.**
 - `p_fake` no debe interpretarse como probabilidad. Para una demo, usar `sigmoid(logit_diff / 6,14)` y avisar de que fuera de dev sigue sobreconfiada.
 - No cambia la configuración congelada.
-- **Pendiente:** *contextual calibration* (Zhao et al., 2021), opcional y con GPU.
+- **Pendiente:** *contextual calibration* (Zhao et al., 2021), opcional y con GPU. Se hizo el 16-12 y dio un resultado negativo.
 
 ## 15-12-2026 · Estilo frente a antigüedad: diseño 2×2 (`src/rewrite_dev.py`, `src/evaluate_recent.py`, rama `feature/Estilo2x2`)
 
@@ -278,7 +291,7 @@ El diario se reconstruye con el historial de commits (`git log --all`) y con las
 
 **Decisiones.**
 - Lectura: el rendimiento en dev está algo inflado tanto por el estilo del corpus como por su antigüedad, y el LLM conserva un AUC de 0,79-0,92 con noticias reescritas y recientes. La configuración congelada no se modifica.
-- **Limitaciones:** (1) «reescribir» mezcla neutralizar el estilo con perder información, porque el generador parte de unas 25 palabras; el efecto mide las dos cosas juntas. (2) Las celdas recientes son otras noticias (originales 44, sintéticos 108) y su tema (bulos políticos o electorales) difiere del de dev: la antigüedad va mezclada con el tema. (3) Las muestras son pequeñas y los IC anchos. (4) El generador (Qwen3-8B, 4 bits) introduce algunas alucinaciones en los textos, que no cambian la etiqueta.
+- **Limitaciones:** (1) «reescribir» mezcla neutralizar el estilo con perder información, porque el generador parte de unas 25 palabras; el efecto mide las dos cosas juntas. La entrada del 16-12 (sensibilidad a la entrada) lo separa: recortar a esas palabras no cuesta AUC, así que la caída es de reescribir. (2) Las celdas recientes son otras noticias (originales 44, sintéticos 108) y su tema (bulos políticos o electorales) difiere del de dev: la antigüedad va mezclada con el tema. (3) Las muestras son pequeñas y los IC anchos. (4) El generador (Qwen3-8B, 4 bits) introduce algunas alucinaciones en los textos, que no cambian la etiqueta.
 
 ## 15-12-2026 · ¿Por qué marca más Fake el texto reescrito? (`src/analisis_reescrito.py`, rama `feature/ErroresReescrito`)
 
@@ -332,7 +345,7 @@ El diario se reconstruye con el historial de commits (`git log --all`) y con las
 
 ## 15-12-2026 · ¿Se complementan los modelos? (`src/complementariedad.py`, rama `feature/Complementariedad`)
 
-**Qué se hizo.** Solo dev y puntuaciones ya guardadas (CPU, sin test). Se compararon cinco modelos con el mismo prompt `base` y sin ejemplos (Gemma 4 de 31B, Qwen3 de 27B, Gemma 3 de 12B, Llama 3.1 de 8B y Qwen3 de 8B) y las dos mejores configuraciones con ejemplos (Gemma 4 congelada y Qwen3 de 27B con prompt detallado, k = 8). Decisión con umbral 0.
+**Qué se hizo.** Solo dev y puntuaciones ya guardadas (CPU, sin test). Se compararon cinco modelos con el mismo prompt `base` y sin ejemplos (Gemma 4 de 31B, Qwen3.8 de 27B, Gemma 3 de 12B, Llama 3.1 de 8B y Qwen3 de 8B) y las dos mejores configuraciones con ejemplos (Gemma 4 congelada y Qwen3.8 de 27B con prompt detallado, k = 8). Decisión con umbral 0.
 
 **Descubrimientos.**
 - **Los errores no se complementan, se comparten.** La correlación (phi) entre los errores de los modelos zero-shot va de 0,20 a 0,54. Si cada modelo fallara con independencia, esperaríamos 4,7 noticias que fallen 3 o más de los 5 modelos y hay **24**; fallan los 5 a la vez **5 noticias** (esperadas: casi 0).
@@ -353,7 +366,7 @@ El diario se reconstruye con el historial de commits (`git log --all`) y con las
   Añadir modelos más flojos **empeora** el AUC. Con los dos mejores, la ganancia no es distinguible de cero.
 - **Con 24 noticias difíciles compartidas, el tope en dev está cerca.** Si siempre eligiéramos al modelo acertado, solo fallarían 5 de 290 (98,3 %), pero eso no es alcanzable sin saber cuál acierta.
 - **El desacuerdo avisa de la duda, pero la propia confianza del modelo avisa mejor.** Cuando los 5 zero-shot coinciden (190 noticias), el sistema congelado acierta el 97,9 %; si discrepan (100), el 88,0 %. En cambio, en la mitad de noticias donde Gemma 4 tiene mayor |logit| acierta el **100 %**, y en la otra mitad el 89 %. Esta es la base de la predicción selectiva.
-- **Qué noticias son las difíciles.** De las 24 que fallan 3 o más modelos, 12 son True y 12 Fake, y no se concentran en un tema (7 son de política frente al 33 % de dev). Al leer las 12 que fallan 4 o 5 modelos, varias parecen tener una **etiqueta discutible**, aunque es un juicio mío sin verificar: Id 24 es un titular absurdo («Francia contra Bélgica en los premios Nobel de literatura») sobre una noticia de fútbol etiquetada True; Id 107 es un artículo explicativo sobre una disputa fiscal etiquetado Fake; Id 61 cuenta que unos vecinos rechazan un campo solar (también etiquetado Fake).
+- **Qué noticias son las difíciles.** De las 24 que fallan 3 o más modelos, 12 son True y 12 Fake, y no se concentran en un tema (7 son de política frente al 33 % de dev). Al leer las 12 que fallan 4 o 5 modelos, varias parecen tener una **etiqueta discutible**, aunque es un juicio de quien hizo el análisis, sin verificar: Id 24 es un titular absurdo («Francia contra Bélgica en los premios Nobel de literatura») sobre una noticia de fútbol etiquetada True; Id 107 es un artículo explicativo sobre una disputa fiscal etiquetado Fake; Id 61 cuenta que unos vecinos rechazan un campo solar (también etiquetado Fake).
 - **Nota aparte:** el Id 78 (Fake) tiene letras cirílicas camufladas entre las latinas, y Gemma 4 lo da por verdadero. Hay 7 casos en train y 2 en dev, todos Fake, y ninguno en test: son pocos, pero es un truco de formato que conviene tener en cuenta.
 
 **Decisiones.**
@@ -361,22 +374,6 @@ El diario se reconstruye con el historial de commits (`git log --all`) y con las
 - Lectura: el error que queda en dev no es de «poca diversidad de modelos», sino de noticias difíciles para todos, y parte puede ser **ruido de etiqueta del corpus**. Más modelos no lo arreglan.
 - **Limitaciones:** (1) es dev, donde se eligió la configuración, así que el 94,5 % del sistema congelado es optimista; (2) los modelos zero-shot difieren en tamaño y precisión numérica (Gemma 3 en float32, Llama con p_formato 0,969), y los pilotos no usan los mismos ejemplos que las configuraciones finales; (3) la tipificación de logits usa la media y la desviación de dev; (4) la comparación con «independientes» es un punto de referencia sencillo: las noticias difíciles lo son para todos, que es justo lo que se observa.
 - **Pendiente:** que una segunda persona revise las 24 noticias difíciles (`results/llm/complementariedad_dificiles.csv`) para saber cuántas tienen una etiqueta dudosa.
-
-## 11-12-2026 · Estado y plan de exploración
-
-**Estado.**
-- El núcleo del proyecto está completo, congelado y **evaluado en test** (Gemma F1 0,857, AUC 0,951; char-SVM F1 0,649, AUC 0,816).
-- La calibración de probabilidades (tarea H2) está hecha; la *contextual calibration* dio un resultado negativo (entrada del 16-12).
-- El diseño 2×2 (tarea H1) está hecho y analizado en la rama `feature/Estilo2x2` (entrada del 15-12).
-
-**Plan.** A partir de aquí el objetivo es **explorar técnicas y entender el comportamiento del modelo**, no subir la nota. Las tareas y su reparto están en `doc/tareas_equipo.md`:
-
-| Quién | Tareas |
-|---|---|
-| Hugo | ✅ Evaluación final; ✅ calibración (ECE, *temperature scaling*); ✅ estilo frente a antigüedad (2×2); ✅ *contextual calibration* (resultado negativo, entrada del 16-12) |
-| Rodrigo | ✅ Memorización y conocimiento del hecho con Gemma (entrada del 15-12); ✅ sensibilidad a la selección y el orden de los ejemplos few-shot (16-12); ✅ fine-tuning de un encoder, BETO y XLM-R (16-12, asignado a Brais) |
-| Brais | ✅ Sondas lineales sobre BGE-M3 y las capas de Gemma (notebook 18); ✅ clasificación selectiva (notebook 11) y ensemble de LLMs (notebook 17), fuera del plan inicial. |
-| Opcional | ✅ RAG con verificadores (*claim retrieval*, notebook 14, entrada del 17-12; hecho por Rodrigo); mini app o API de demostración, sin hacer |
 
 ## 15-12-2026 · Memorización y conocimiento del hecho con Gemma (`notebooks/10_memorizacion_gemma.ipynb`, rama `feature/Memorizacion`)
 
@@ -404,7 +401,7 @@ El diario se reconstruye con el historial de commits (`git log --all`) y con las
 - **Cruce en dev:** las medidas literales no se relacionan con el margen (ρ ≈ 0) y el AUC por cuartiles de Min-K es plano (0,995 / 0,990 / 0,974 / 0,990). La familiaridad sí: ρ = +0,42 en True y −0,27 en Fake. `sabe` (el titular apunta a la respuesta correcta) tiene ρ = 0,49. Aun así, en el cuartil donde el titular engaña al modelo el clasificador mantiene **AUC 0,984 y 90 % de exactitud** (frente a 1,000 y 98,6 % en Q4).
 
 **Decisiones.**
-- El 0,988 de dev **no se debe a memorización literal** y solo en pequeña parte al conocimiento de los hechos: el clasificador sigue en ≈ 0,98 donde menos conoce. La caída en los conjuntos recientes encaja mejor con el cambio de estilo y distribución, lo que da más peso a la tarea 2×2 de estilo frente a antigüedad.
+- El 0,988 de dev **no se debe a memorización literal** y solo en pequeña parte al conocimiento de los hechos: el clasificador sigue en ≈ 0,98 donde menos conoce. La caída en los conjuntos recientes es compatible con un cambio de estilo y distribución, pero aquí no se puede separar de la antigüedad; el diseño 2×2 encontró efecto de los dos.
 - No cambia la configuración congelada.
 - **Limitaciones:** control solo de medios españoles; cuartiles de unas 72 noticias con AUC cerca de 1 (IC anchos); la pregunta mide lo que el modelo *dice* saber.
 
@@ -503,7 +500,7 @@ El diario se reconstruye con el historial de commits (`git log --all`) y con las
 
 **Decisiones.**
 - La configuración congelada es **robusta a la elección y al orden de los ejemplos**. La variación entre prompts (AUC ±0,003) es menor que la incertidumbre de dev y que el efecto de k (k = 0 → 8: 0,981 → 0,988).
-- La caída de dev a test **no se debe a una semilla afortunada**: queda atribuida al cambio de dominio.
+- La caída de dev a test **no se debe a una semilla afortunada**. Quedan el cambio de dominio y el optimismo de haber elegido modelo y prompt en dev, que este experimento no separa.
 - No cambia nada de la configuración.
 - La caché del prefijo queda disponible para cualquier experimento con few-shot fijo.
 - **Limitaciones:** solo dev, un modelo, 5 semillas y 5 órdenes; no se ha buscado el peor caso.
@@ -567,7 +564,7 @@ El diario se reconstruye con el historial de commits (`git log --all`) y con las
 - **Test (descriptivo):** BETO supera al *baseline* BERT de FakeDeS (F1 0,758 frente a 0,7321) y al SVM en F1, no en AUC (IC solapados). La sonda lineal sobre la capa 39 de Gemma (`notebooks/18_sondas_lineales.ipynb`, de Brais) supera a los dos encoders en todos los conjuntos.
 
 **Decisiones.**
-- El fine-tuning es la mejora natural del SVM, pero hereda su problema: aprende la forma de escribir de las noticias falsas de train, no su contenido. Refuerza la conclusión del 2×2: lo que separa al LLM es que no depende del estilo.
+- El fine-tuning es la mejora natural del SVM, pero hereda su problema: aprende la forma de escribir de las noticias falsas de train, no su contenido. Refuerza la conclusión del 2×2: lo que separa al LLM es que depende mucho menos del estilo.
 - No cambia la configuración congelada ni se añade al sistema.
 - **Limitaciones:** rejilla pequeña (2 tasas, hasta 5 épocas), truncado a 512 tokens, una sola partición de validación cruzada y modelos *base*.
 
@@ -580,7 +577,7 @@ El diario se reconstruye con el historial de commits (`git log --all`) y con las
 - **Cuatro sistemas:** `congelado` (puntuaciones ya guardadas); `sin_evidencia` (mismo prompt de evidencias con «ninguna», para separar el efecto del prompt); `verificadores` (los 3 desmentidos más parecidos **excluyendo siempre el de origen** de cada Fake, que si no es fuga directa); y `estricta` (excluye además los casi duplicados del de origen, coseno ≥ 0,80 entre desmentidos).
 - **Conjuntos:** originales (44) y sintéticos (108), que la base cubre, y dev (290) como control de evidencias irrelevantes (noticias de 2018-2021 frente a desmentidos de 2026). Test no se usa.
 - Se mide el **AUC de «solo recuperación»** (el coseno del primer desmentido como puntuación), porque la base solo tiene desmentidos y la similitud puede delatar la clase por sí sola.
-- `src/rag_verificadores.py` (nuevo, reanudable, con la caché del prefijo de R2) y `tests/test_rag_verificadores.py` (6 tests). Kaggle 2×T4, 1 h 42 min. La caché se desactivó sola en una de las 8 ejecuciones (Δ 0,289 > 0,25), que se puntuó con la pasada completa. Resultados en `results/rag_verificadores/`.
+- `src/rag_verificadores.py` (nuevo, reanudable, con la caché del prefijo del notebook 12) y `tests/test_rag_verificadores.py` (6 tests). Kaggle 2×T4, 1 h 42 min. La caché se desactivó sola en una de las 8 ejecuciones (Δ 0,289 > 0,25), que se puntuó con la pasada completa. Resultados en `results/rag_verificadores/`.
 
 **Descubrimientos.**
 
@@ -602,3 +599,17 @@ El diario se reconstruye con el historial de commits (`git log --all`) y con las
 - Primer RAG de evidencias con alguna mejora, pero no se puede atribuir con seguridad a leer la evidencia: parte viene del prompt y parte de la señal de tema que da una base hecha solo de desmentidos. Para un uso real haría falta también una base de noticias verificadas como ciertas, filtro por fecha y tratar los recopilatorios.
 - No cambia el sistema congelado: test (2018-2021) no está cubierto por esta base.
 - **Limitaciones:** conjuntos pequeños (44 y 108), una sola base de 262 desmentidos y ningún filtro de fecha.
+
+## 17-12-2026 · Estado final
+
+Todo el plan del 11-12 está hecho, salvo la mini app, y se añadieron varios experimentos que no estaban previstos.
+
+| Quién | Qué hizo en la fase de exploración |
+|---|---|
+| Hugo | Calibración de probabilidades; diseño 2×2 de estilo frente a antigüedad, con el análisis de errores del texto reescrito y su revisión; complementariedad de modelos; sensibilidad a la entrada (incluida la *contextual calibration*) |
+| Rodrigo | Memorización y conocimiento del hecho con Gemma; sensibilidad del few-shot; fine-tuning de BETO y XLM-R (estaba asignado a Brais); RAG con verificadores |
+| Brais | Sondas lineales sobre BGE-M3 y las capas de Gemma; clasificación selectiva; ensemble de Gemma y Qwen |
+
+**Sin hacer.**
+- La mini app o API de demostración (opcional).
+- Que una segunda persona revise las 24 noticias difíciles de dev y repita sin ver los resultados la revisión de los 128 textos reescritos. Las dos conclusiones sobre ruido de etiqueta dependen de un solo anotador.
