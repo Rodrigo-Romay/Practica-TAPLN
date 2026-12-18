@@ -1,28 +1,3 @@
-"""Evalúa la configuración congelada en los conjuntos recientes (sinteticos.csv y originales.csv) y en
-dev_reescrito.csv (noticias de dev pasadas por el generador de los sintéticos; ver rewrite_dev.py).
-
-  python src/evaluate_recent.py puntuar    # GPU (Kaggle): puntúa con el LLM; reanudable
-  python src/evaluate_recent.py puntuar --solo dev_reescrito   # solo ese conjunto (ahorra GPU)
-  python src/evaluate_recent.py evaluar    # local, CPU: LLM frente a char-SVM y frente a dev
-
-No se ajusta nada: modelo, prompt, ejemplos y umbrales salen de results/final/config_final.json, los
-ejemplos few-shot son los mismos del notebook 03 y el SVM se entrena solo con train, para poder
-compararlo con dev. No usa las etiquetas de test.
-
-Referencias:
-  - dev        : noticias completas.
-  - dev_corto  : dev recortado a la longitud de los textos sintéticos. Los conjuntos recientes son
-                 mucho más cortos que el corpus; sin esta referencia, una caída por longitud se
-                 confundiría con una caída por antigüedad.
-Diseño 2x2 (si está dev_reescrito): separa el efecto de reescribir del de la antigüedad.
-                       texto original      reescrito por el generador
-    antiguo (dev)      dev_corto           dev_reescrito
-    reciente           originales          sinteticos
-"Reescribir" cambia el estilo y también quita información (el generador parte de unas 25 palabras), así que
-es el efecto de las dos cosas juntas.
-Control `svm_interno`: AUC de un SVM entrenado y validado dentro del propio conjunto. Si es alto, las
-dos clases se distinguen por tema o estilo y el resultado en ese conjunto dice poco.
-"""
 import argparse
 import hashlib
 import json

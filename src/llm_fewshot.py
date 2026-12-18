@@ -1,13 +1,3 @@
-"""Few-shot con ejemplos distintos por noticia, contexto (evidencias) y prompts versionados.
-
-Envoltorio sobre `llm.py`: se reutilizan `build_messages`, `render`,
-`answer_ids` y `score_prompt`. Lo que añade:
-  - ejemplos por noticia (un "proveedor" recibe la fila y devuelve sus ejemplos);
-  - un bloque de contexto opcional antes de la noticia (evidencias del RAG);
-  - `prompt_id`: identificador del prompt que va en el nombre del fichero y en una columna,
-    para no mezclar puntuaciones de prompts distintos;
-  - registro de tokens, tiempo y ejemplos usados por noticia.
-"""
 import hashlib
 import json
 import re

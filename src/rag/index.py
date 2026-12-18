@@ -1,9 +1,3 @@
-"""RAG opción A: índice de ejemplos etiquetados (train, y dev solo al evaluar test).
-
-Troceado de ~300 palabras con 50 de solape, embeddings multilingües y
-recuperación top-k por coseno que excluye la propia noticia.
-
-"""
 from pathlib import Path
 import numpy as np
 import pandas as pd

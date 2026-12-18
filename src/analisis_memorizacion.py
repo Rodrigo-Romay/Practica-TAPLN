@@ -1,16 +1,3 @@
-"""Cruce de memorización y conocimiento con los aciertos del clasificador (solo CPU).
-
-Pregunta: ¿el clasificador acierta más en las noticias que el modelo "reconoce"?
-
-  - `margen` = logit_diff x (+1 si Fake, -1 si True): positivo = acierto, y cuanto más alto, más
-    seguro. Es la variable a explicar.
-  - Variables de reconocimiento (más alto = más reconocido): `rec_mink`, `rec_zlib_ratio`... de
-    `memorization.py`, y `familiaridad` / `cree_cierto` de `conocimiento.py`.
-
-Se mira por clase además de en conjunto: si el reconocimiento se correlaciona con la etiqueta (por
-ejemplo, si las True vienen de medios grandes y el modelo las reconoce más), la correlación global
-mezclaría memorización con la propia clase.
-"""
 import numpy as np
 import pandas as pd
 from scipy.stats import pearsonr, rankdata, spearmanr

@@ -1,22 +1,3 @@
-"""Fine-tuning de un encoder en español para clasificar Fake / True.
-
-Pregunta: un modelo afinado con las 676 noticias de train, ¿se comporta como el char-SVM (aprende
-estilo y se hunde con el texto reescrito) o como el LLM (aguanta)?
-
-Protocolo (nada se elige con dev ni con test):
-  1. Entrada: el mismo texto limpio que el SVM (`preprocessing.prepare`), truncado a `MAX_LEN` tokens.
-  2. Hiperparámetros con `GroupKFold` de 5 pliegues sobre train (grupos del EDA): tasa de aprendizaje
-     y número de épocas por AUC medio de validación. Dev queda limpio.
-  3. Modelo final con todo train y `SEMILLAS` semillas (el fine-tuning con pocos datos es inestable):
-     puntúa dev, dev_corto, sintéticos, originales y dev_reescrito.
-  4. Test, solo descriptivo: modelo entrenado con train + dev, como el SVM y los ejemplos del LLM en la
-     evaluación final. Cada uso de test queda registrado (`evaluation.evaluate_predictions(final=True)`).
-
-Puntuación: `logit_diff` = logit(Fake) - logit(True); umbral 0, como el resto de sistemas.
-
-  python src/finetune_encoder.py cv --modelo beto        # GPU
-  python src/finetune_encoder.py final --modelo beto     # GPU (usa la configuración elegida en cv)
-"""
 import argparse
 import json
 import random
