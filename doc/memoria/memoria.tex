@@ -1,0 +1,684 @@
+% Memoria de la práctica de Técnicas Avanzadas de Procesamiento del Lenguaje Natural
+% Compilar con pdfLaTeX (Overleaf: Menu > Compiler > pdfLaTeX). Dos pasadas para el índice.
+\documentclass[11pt,a4paper]{article}
+
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+\usepackage{amsmath}
+\usepackage[spanish,es-tabla,es-nodecimaldot,es-noshorthands]{babel}
+\usepackage[a4paper,top=2.3cm,bottom=2.3cm,left=2.4cm,right=2.4cm]{geometry}
+\usepackage{microtype}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{xltabular}
+\usepackage{array}
+\usepackage{multirow}
+\usepackage{xcolor}
+\usepackage{enumitem}
+\usepackage{caption}
+\usepackage{float}
+\usepackage{tikz}
+\usetikzlibrary{positioning,arrows.meta,fit,calc}
+\usepackage[hidelinks]{hyperref}
+\usepackage{url}
+
+\setlist{nosep,leftmargin=1.4em}
+\captionsetup{font=small,labelfont=bf}
+\setlength{\parskip}{0.35em}
+\setlength{\parindent}{0pt}
+\setcounter{tocdepth}{2}
+\setlength{\emergencystretch}{2em}% evita que el código en \texttt se salga del margen
+\renewcommand{\arraystretch}{1.12}
+\newcolumntype{L}{>{\raggedright\arraybackslash}X}
+\newcommand{\TODO}[1]{\textcolor{red}{#1}}
+\newcommand{\code}[1]{\texttt{\small #1}}
+\newcommand{\preg}[1]{\par\smallskip\noindent\textbf{Pregunta.} \emph{#1}\par}
+\newcommand{\dec}[1]{\par\noindent\textbf{Decisión.} #1\par}
+
+\begin{document}
+
+%======================================================================
+% PORTADA
+%======================================================================
+\begin{titlepage}
+\centering
+\vspace*{1.5cm}
+{\large Técnicas Avanzadas de Procesamiento del Lenguaje Natural\par}
+\vspace{1.5cm}
+{\LARGE\bfseries Detección de noticias falsas en español\\[0.2cm] con LLM y RAG\par}
+\vspace{0.5cm}
+{\large Memoria de la práctica · corpus FakeDeS (IberLEF 2021)\par}
+\vspace{2.5cm}
+\begin{tabular}{lll}
+\toprule
+\textbf{Nombre} & \textbf{Login} & \textbf{Correo} \\
+\midrule
+Rodrigo Romay (\textbf{portavoz}) & rodrigo.romay &  rodrigo.romay@udc.es\\
+Hugo Toja & hugo.toja & hugo.toja@udc.es \\
+Brais Fojo & brais.fojo & brais.fojo@udc.es \\
+\bottomrule
+\end{tabular}
+\vfill
+{\small Código, notebooks ejecutados y resultados: \code{src/}, \code{notebooks/}, \code{results/}.\par}
+\end{titlepage}
+
+\tableofcontents
+\clearpage
+
+%======================================================================
+\section{Introducción}
+%======================================================================
+
+La tarea FakeDeS de IberLEF 2021~\cite{fakedes} consiste en clasificar noticias en español como Fake o True. El corpus~\cite{posadas2019} tiene 676 noticias de entrenamiento, 295 de desarrollo (dev) y 572 de test, equilibradas por clase. Train y dev vienen del corpus original, con noticias sobre todo de medios mexicanos, y test es una colección nueva (2020-2021), con mucho tema sobre COVID-19. La métrica oficial es el F1 de la clase Fake. El mejor sistema de la competición obtuvo 0,7666 mientras que el baseline de los organizadores obtuvo 0,7321.
+
+\textbf{Objetivo y enfoque.} Nuestro planteamiento fue un sistema basado en LLM y RAG, desarrollado en dos partes con una misma lógica:
+\begin{enumerate}
+\item \textbf{Construir el mejor sistema posible sin hacer trampas} (secciones~\ref{sec:eda}-\ref{sec:test}). Primero entender el corpus, después probar de lo más simple a lo más complejo (TF-IDF, LLM \emph{zero-shot}, \emph{few-shot}, RAG), elegir y congelar la configuración solo con dev, y evaluar en test una única vez.
+\item \textbf{Entender por qué funciona} (secciones~\ref{sec:porque}-\ref{sec:uso}). El LLM elegido saca un F1 de 0,857 en test, muy por encima del ganador de 2021. Eso dio lugar a preguntas que guiaron todo el trabajo posterior: ¿ha memorizado el corpus? ¿Conoce los hechos? ¿Se apoya en el estilo con el que están escritas las falsas? ¿Es estable? ¿Se puede mejorar o complementar? ¿Sirve en la práctica?
+\end{enumerate}
+
+\textbf{Resultado principal.} Gemma~4~31B con 8 ejemplos fijos en el prompt obtiene en test un F1 Fake de \textbf{0,857} [0,824; 0,888] y un AUC de 0,951, frente a 0,649 y 0,816 de nuestro mejor \emph{baseline} clásico. Los experimentos de la segunda parte indican que no lo consigue por memorizar el corpus: depende poco del estilo, a diferencia de los modelos entrenados con el corpus, y su límite está en las noticias posteriores a su entrenamiento.
+
+\textbf{Reglas que mantuvimos en todo el proyecto.}
+\begin{itemize}
+\item \textbf{Test no decide nada.} Toda elección se hizo con dev o con validación cruzada en train. La evaluación oficial se hizo una vez, y los usos posteriores se indican siempre como descriptivos.
+\item \textbf{Siempre con incertidumbre.} Calculamos F1 Fake, AUC y porcentaje de predicciones Fake, con intervalos de confianza (IC) del 95\,\% por \emph{bootstrap}~\cite{efron1993}. Las comparaciones entre sistemas son pareadas, sobre las mismas noticias.
+\item \textbf{Cada experimento con su control.} Por ejemplo, el mismo prompt sin evidencias en el RAG, o la noticia recortada sin reescribir en el estudio de estilo. Varias mejoras aparentes desaparecieron al ponerlo.
+\item \textbf{Un experimento, un notebook.} Cada experimento tiene un notebook ejecutado, una carpeta de resultados y una entrada en el diario, incluidos los resultados negativos.
+\end{itemize}
+
+%======================================================================
+\section{Arquitectura del sistema}\label{sec:arquitectura}
+%======================================================================
+
+El sistema es un conjunto de archivos de Python (\code{src/}) que forman una cadena de procesado. Cada módulo lee y escribe ficheros CSV, así que las etapas costosas (puntuar con un LLM en GPU) y las baratas (evaluar y analizar en CPU) se ejecutan por separado y se pueden reanudar. Los notebooks (\code{notebooks/}) solo llaman a los módulos, guardan los resultados en \code{results/} y muestran tablas y figuras. La figura~\ref{fig:arquitectura} muestra el flujo y la tabla~\ref{tab:modulos} detalla cada módulo.
+
+\begin{figure}[H]
+\centering
+\renewcommand{\code}[1]{\texttt{#1}}% en el diagrama, el código al tamaño del resto del texto
+\begin{tikzpicture}[
+  font=\footnotesize,
+  caja/.style={draw, rounded corners=2pt, align=center, minimum height=1.0cm, text width=2.3cm, fill=#1},
+  caja/.default=white,
+  flecha/.style={-{Stealth[length=2mm]}, thick}]
+% fila principal
+\node[caja=gray!12] (raw) at (0,0) {Corpus FakeDeS\\(\code{.xlsx})};
+\node[caja] (proc) at (2.9,0) {\textbf{Procesado}\\\code{process\_data}};
+\node[caja] (prep) at (5.8,0) {\textbf{Preprocesado}\\\code{preprocessing}};
+\node[caja=blue!10, text width=3.0cm] (llm) at (9.2,0) {\textbf{Clasificador LLM}\\\code{llm}, \code{llm\_fewshot}\\(\emph{logit\_diff})};
+\node[caja=green!10] (eval) at (13.1,0) {\textbf{Decisión y evaluación}\\\code{evaluation}\\\code{run\_final}};
+% arriba
+\node[caja=orange!12, text width=3.0cm] (rag) at (9.2,2.4) {\textbf{RAG}\\\code{rag/index}, \code{rag/evidence}};
+\node[caja=violet!8, dashed] (an) at (13.1,2.4) {\textbf{Análisis}\\(un módulo por experimento)};
+% abajo
+\node[caja=yellow!14] (rec) at (2.9,-1.9) {\textbf{Conjuntos nuevos}\\\code{scrape\_recent}\\\code{rewrite\_dev}};
+\node[caja=blue!4, text width=3.0cm] (base) at (9.2,-1.9) {\textbf{Baselines TF-IDF}\\\code{baselines}};
+\node[caja=blue!4, text width=3.0cm] (enc) at (9.2,-3.7) {\textbf{Encoder afinado}\\\code{finetune\_encoder}};
+\node[caja=gray!12] (out) at (13.1,-1.9) {Predicciones,\\métricas e IC};
+% flechas
+\draw[flecha] (raw) -- (proc);
+\draw[flecha] (proc) -- (prep);
+\draw[flecha] (prep) -- (llm);
+\draw[flecha] (prep.south east) -- (base.west);
+\draw[flecha] (prep.south) |- (enc.west);
+\draw[flecha] (rag) -- node[left, align=right, font=\scriptsize]{ejemplos o\\evidencias} (llm);
+\draw[flecha] (rec.north east) -- (prep.south west);
+\draw[flecha] (llm) -- node[above, font=\scriptsize]{CSV} (eval);
+\draw[flecha] (base.east) -- (eval.south west);
+\draw[flecha] (enc.east) -- (eval.south west);
+\draw[flecha] (eval) -- (out);
+\draw[flecha, dashed] (eval) -- (an);
+\end{tikzpicture}
+\caption{Flujo del sistema. Todas las etapas intercambian CSV (puntuaciones por noticia), de modo que la puntuación en GPU y el análisis en CPU son independientes. En azul, los tres tipos de clasificador; el LLM con 8 ejemplos fijos es el sistema final.}
+\label{fig:arquitectura}
+\end{figure}
+
+\textbf{Funcionamiento del clasificador final.} Para cada noticia, \code{llm\_fewshot} construye una conversación de chat con un mensaje de sistema fijo (\emph{«Eres un verificador de noticias en español [...] Responde con una sola palabra: Verdadera o Falsa»}), 8 ejemplos de train (titular, cuerpo recortado a 150 palabras y respuesta) y la noticia que se quiere clasificar. \code{llm} no genera texto: hace una sola pasada por el modelo y lee las probabilidades del primer token de la respuesta. La puntuación es
+\[
+\textit{logit\_diff} = \log P(\text{Falsa}) - \log P(\text{Verdadera}),
+\]
+y la noticia se clasifica como Fake si $\textit{logit\_diff} > 0$. Esta puntuación permite calcular el AUC, comparar umbrales y analizar el margen. El resultado se guarda por noticia junto con un identificador del prompt (un hash del texto del sistema, la plantilla y la configuración), de modo que no se pueden mezclar puntuaciones de prompts distintos.
+
+\begingroup\small
+\begin{xltabular}{\textwidth}{@{}>{\raggedright\arraybackslash}p{4.1cm}L>{\raggedright\arraybackslash}p{3.7cm}@{}}
+\caption{Módulos de \code{src/}. Las pruebas están en \code{tests/} (84, con modelos simulados, sin descargar pesos).}\label{tab:modulos}\\
+\toprule
+\textbf{Módulo} & \textbf{Función} & \textbf{Entrada $\rightarrow$ salida} \\
+\midrule
+\endfirsthead
+\toprule
+\textbf{Módulo} & \textbf{Función} & \textbf{Entrada $\rightarrow$ salida} \\
+\midrule
+\endhead
+\midrule\multicolumn{3}{r}{\emph{continúa}}\\
+\endfoot
+\endlastfoot
+
+\multicolumn{3}{@{}l}{\emph{Núcleo del sistema}}\\
+\code{process\_data} & Unifica columnas y etiquetas de los tres \code{.xlsx} oficiales. & \code{.xlsx} $\rightarrow$ \code{train/dev/test.csv} \\
+\code{preprocessing}, \code{eda\_utils} & Limpieza común decidida en el EDA: quita el titular duplicado, URLs, nombres de medios, créditos, \emph{datelines}; cifras $\rightarrow$ \code{NUM}. & DataFrame $\rightarrow$ texto de entrada \\
+\code{data\_utils} & Carga de particiones limpias y grupos para \code{GroupKFold}. & CSV $\rightarrow$ particiones, grupos \\
+\code{baselines} & TF-IDF de palabras o caracteres + LR, SVM lineal o NB. & textos, etiquetas $\rightarrow$ puntuaciones \\
+\code{llm}, \code{llm\_fewshot} & Prompts \emph{zero/few-shot}, puntuación \emph{logit\_diff}, carga en 4 bits, guardado reanudable. & noticias, ejemplos $\rightarrow$ CSV de puntuaciones \\
+\code{rag/index}, \code{rag/evidence}, \code{experiments} & Índice BGE-M3 de ejemplos (RAG A); fuentes de evidencias (Wikipedia, corpus local) y su formato en el prompt (RAG B); definición de experimentos. & noticias $\rightarrow$ vecinos o evidencias $\rightarrow$ prompt \\
+\code{evaluation}, \code{evaluate} & Decisión (umbral o rango), métricas, IC por \emph{bootstrap}, comparación pareada, registro de usos de test. & puntuaciones, etiquetas $\rightarrow$ tablas \\
+\code{run\_final} & Ejecución final con la configuración congelada (\code{puntuar}, \code{baseline}, \code{predicciones}, \code{evaluar}). & \code{config\_final.json} $\rightarrow$ entrega y métricas \\
+\midrule
+\multicolumn{3}{@{}l}{\emph{Conjuntos nuevos y análisis}}\\
+\code{scrape\_recent}, \code{extract\_claims}, \code{rewrite\_dev} & Descarga de noticias y desmentidos de 2026; construcción de los conjuntos \emph{originales}, \emph{sintéticos} y \emph{dev\_reescrito}. & RSS, revisión manual $\rightarrow$ CSV \\
+\code{evaluate\_recent} & Puntúa y evalúa los conjuntos nuevos; diseño 2$\times$2. & CSV $\rightarrow$ métricas y efectos \\
+\code{memorization}, \code{conocimiento}, \code{analisis\_memorizacion} & Memorización literal (Min-K\%, zlib, continuación) y conocimiento del hecho; cruce con el clasificador. & noticias $\rightarrow$ medidas por noticia \\
+\code{finetune\_encoder}, \code{linear\_probes} & Fine-tuning de BETO y XLM-R; sondas lineales sobre capas de Gemma y BGE-M3. & textos $\rightarrow$ puntuaciones \\
+\code{fewshot\_sensibilidad}, \code{sensibilidad\_entrada}, \code{rag\_verificadores} & Variantes del prompt, de la entrada y RAG con desmentidos; caché KV del prefijo común del prompt. & variantes $\rightarrow$ puntuaciones \\
+\code{complementariedad}, \code{ensemble\_llms}, \code{selective}, \code{analisis\_*}, \code{explain} & Errores compartidos y \emph{ensembles}, clasificación selectiva, análisis de errores, explicación por oclusión. & puntuaciones $\rightarrow$ tablas \\
+\bottomrule
+\end{xltabular}
+\endgroup
+
+\textbf{Infraestructura.} Los modelos de 27-31B parámetros solo caben en las dos GPU T4 de Kaggle (2$\times$16\,GB) cuantizados a 4 bits con \code{bitsandbytes}~\cite{dettmers2023}, repartidos entre ambas con \code{accelerate}. Una noticia cuesta unos 12\,s con 8 ejemplos. Para los experimentos con muchas variantes añadimos una caché KV del prefijo común (sistema y ejemplos, unos 2.200 de 2.700 tokens): el prefijo se procesa una vez y solo la noticia pasa por el modelo. Es unas 4 veces más rápido y se compara automáticamente con la pasada completa en las primeras noticias; si no coincide, se desactiva.
+
+%======================================================================
+\section{Herramientas de terceros}
+%======================================================================
+
+Todas las herramientas son libres salvo Kaggle (servicio gratuito con cuenta) y las licencias propias de Llama~3.1 y Gemma~3. Los modelos se descargan de Hugging Face.
+
+\begingroup\footnotesize
+\begin{xltabular}{\textwidth}{@{}>{\raggedright\arraybackslash}p{2.6cm}L>{\raggedright\arraybackslash}p{2.0cm}>{\raggedright\arraybackslash}p{4.3cm}@{}}
+\caption{Herramientas, modelos y datos de terceros.}\\
+\toprule
+\textbf{Herramienta} & \textbf{Descripción y uso en el proyecto} & \textbf{Licencia} & \textbf{URL} \\
+\midrule
+\endfirsthead
+\toprule
+\textbf{Herramienta} & \textbf{Descripción y uso en el proyecto} & \textbf{Licencia} & \textbf{URL} \\
+\midrule
+\endhead
+\midrule\multicolumn{4}{r}{\emph{continúa}}\\
+\endfoot
+\endlastfoot
+
+\multicolumn{4}{@{}l}{\emph{Software}}\\
+Python 3.12 & Lenguaje de todo el proyecto. & PSF & \url{https://www.python.org} \\
+PyTorch & Biblioteca de tensores y redes neuronales; ejecuta todos los modelos. & BSD-3 & \url{https://pytorch.org} \\
+Transformers & Carga de modelos y tokenizadores de Hugging Face, plantillas de chat, fine-tuning~\cite{wolf2020}. & Apache 2.0 & \url{https://github.com/huggingface/transformers} \\
+Accelerate & Reparto automático de un modelo entre varias GPU. & Apache 2.0 & \url{https://github.com/huggingface/accelerate} \\
+bitsandbytes & Cuantización a 4 bits (NF4) para que los modelos grandes quepan en las T4. & MIT & \url{https://github.com/bitsandbytes-foundation/bitsandbytes} \\
+sentence-transformers & Cálculo de \emph{embeddings} con BGE-M3 para los índices de RAG. & Apache 2.0 & \url{https://sbert.net} \\
+scikit-learn & TF-IDF, clasificadores lineales, validación cruzada, métricas~\cite{pedregosa2011}. & BSD-3 & \url{https://scikit-learn.org} \\
+pandas, NumPy, SciPy & Manejo de tablas, cálculo numérico y estadística (Spearman, componentes conexas). & BSD-3 & \url{https://pandas.pydata.org}, \url{https://numpy.org}, \url{https://scipy.org} \\
+matplotlib & Figuras de los notebooks. & Matplotlib (PSF) & \url{https://matplotlib.org} \\
+openpyxl & Lectura de los \code{.xlsx} oficiales. & MIT & \url{https://openpyxl.readthedocs.io} \\
+requests & Consultas a la API de Wikipedia y descarga de RSS. & Apache 2.0 & \url{https://requests.readthedocs.io} \\
+pytest & Pruebas automáticas. & MIT & \url{https://pytest.org} \\
+Jupyter & Notebooks de experimentos. & BSD-3 & \url{https://jupyter.org} \\
+Kaggle & Entorno con 2 GPU T4 gratuitas, con cuota semanal, donde se ejecutaron los notebooks con GPU. & Servicio (no libre) & \url{https://www.kaggle.com} \\
+\midrule
+\multicolumn{4}{@{}l}{\emph{Modelos preentrenados}}\\
+Gemma 4 31B-it & LLM de Google DeepMind, 31B parámetros, ajustado a instrucciones. \textbf{Clasificador final.} & Apache 2.0 & \url{https://huggingface.co/google/gemma-4-31B-it} \\
+Qwen3.8 27B & LLM de Alibaba, 27B; segundo finalista y \emph{ensembles}. & Apache 2.0 & \url{https://huggingface.co/Qwen/Qwen3.8-27B} \\
+Qwen3 8B~\cite{qwen3} & LLM de 8B; piloto, prueba de memorización y generador de textos sintéticos. & Apache 2.0 & \url{https://huggingface.co/Qwen/Qwen3-8B} \\
+Llama 3.1 8B Instruct~\cite{llama3} & LLM de Meta, 8B; piloto \emph{zero-shot}. & Llama 3.1 Community & \url{https://huggingface.co/meta-llama/Llama-3.1-8B-Instruct} \\
+Gemma 3 12B-it~\cite{gemma3} & LLM de Google, 12B; piloto \emph{zero-shot}. & Gemma Terms of Use & \url{https://huggingface.co/google/gemma-3-12b-it} \\
+BGE-M3~\cite{bgem3} & Modelo de \emph{embeddings} multilingüe (hasta 8.192 tokens); recuperación en todos los RAG y sonda lineal. & MIT & \url{https://huggingface.co/BAAI/bge-m3} \\
+BETO~\cite{beto} & BERT base entrenado en español; fine-tuning. & CC BY 4.0 & \url{https://huggingface.co/dccuchile/bert-base-spanish-wwm-cased} \\
+XLM-RoBERTa base~\cite{xlmr} & Encoder multilingüe (100 idiomas); fine-tuning como comparación. & MIT & \url{https://huggingface.co/FacebookAI/xlm-roberta-base} \\
+\midrule
+\multicolumn{4}{@{}l}{\emph{Datos}}\\
+FakeDeS / Spanish Fake News Corpus & Corpus de la tarea~\cite{fakedes,posadas2019}. & CC BY 4.0 & \url{https://github.com/jpposadas/FakeNewsCorpusSpanish} \\
+Wikipedia (API) & Fuente de evidencias del RAG B. & CC BY-SA 4.0 & \url{https://es.wikipedia.org/w/api.php} \\
+RSS de medios y verificadores & Noticias de 2026 (El País, 20minutos, elDiario.es, El Mundo, BBC Mundo) y desmentidos (Newtral, EFE Verifica, Maldita). Solo para evaluación; no se redistribuyen. & Derechos de cada medio & Webs de cada medio \\
+\bottomrule
+\end{xltabular}
+\endgroup
+
+%======================================================================
+\section{Manual de instalación y uso}
+%======================================================================
+
+\textbf{Requisitos.} Python 3.12. En local basta la CPU para procesar datos, entrenar los \emph{baselines}, ejecutar las pruebas y reanalizar los resultados guardados. Puntuar con los LLM requiere GPU (en nuestro caso, Kaggle con 2$\times$T4). El zip no incluye los datos: el corpus FakeDeS se descarga del repositorio oficial y se coloca en data/raw/. Los conjuntos de noticias recientes no se distribuyen porque son artículos de prensa; sus puntuaciones sí están en results/.
+
+\textbf{Instalación local.}
+\begin{verbatim}
+pip install -r requirements.txt
+pip install torch transformers          # necesarios para las pruebas
+python src/process_data.py --train data/raw/train.xlsx \
+       --dev data/raw/development.xlsx --test data/raw/test.xlsx
+python -m pytest -q                     # 84 pruebas, sin descargar modelos
+\end{verbatim}
+\code{process\_data.py} genera \code{data/processed/\{train,dev,test\}.csv}. A partir de ahí los notebooks se pueden abrir y ejecutar en orden. Los que necesitan GPU detectan que no la hay, se saltan la puntuación y reanalizan las puntuaciones guardadas en \code{results/}.
+
+\textbf{Para ejecutar en Kaggle:}
+\begin{enumerate}
+\item Importar el notebook en Kaggle, activar GPU T4 x2 e Internet, y añadir el secreto \code{HF\_TOKEN} (necesario para los modelos con acceso restringido).
+\item Añadir como \emph{Input} los datos que indique la primera celda del notebook (por ejemplo, el dataset con los conjuntos recientes).
+\item \emph{Save Version} ejecuta el notebook entero. Las primeras celdas clonan el repositorio y procesan los datos. Al final se genera un \code{.zip} con los resultados, que se descomprime en \code{results/<experimento>/}.
+\item Si la ejecución se corta, se añade como \emph{Input} la salida de la versión anterior y se reanuda donde quedó.
+\end{enumerate}
+
+\textbf{Clasificar con el sistema final.} La configuración congelada está en \code{results/final/config\_final.json}. La evaluación final se hizo con:
+\begin{verbatim}
+python src/run_final.py puntuar        # GPU: puntúa test sin leer etiquetas
+python src/run_final.py baseline       # CPU: char-SVM con train + dev
+python src/run_final.py predicciones   # aplica el umbral y escribe la entrega
+python src/run_final.py evaluar --final --quien "Nombre"   # una sola vez
+\end{verbatim}
+\code{evaluar} se niega a ejecutarse dos veces y deja constancia en \code{results/test\_evaluations.log}. Las predicciones siguen el formato oficial \code{"fakenews"<TAB>"Id"<TAB>"True|Fake"}.
+
+%======================================================================
+\section{Diario de trabajo}\label{sec:diario}
+%======================================================================
+
+El diario completo, con todas las cifras, está en \code{doc/diario\_trabajo.md}. Aquí se resume en fases. Cada fase parte de una pregunta que surgió de la anterior.
+
+%----------------------------------------------------------------------
+\subsection{Fase 1: conocer el corpus}\label{sec:eda}
+\preg{¿Qué hay en los datos que pueda engañar a un clasificador?}
+Antes de modelar hicimos un análisis exploratorio (\code{01\_eda}). Fue la fase que más condicionó el resto, porque encontró varios atajos:
+\begin{itemize}
+\item \textbf{La fuente delata la etiqueta.} 105 de los 109 dominios de train publican una sola clase (sitios satíricos frente a medios convencionales). Una regla «clase mayoritaria del dominio» acierta el 98,5\,\% de dev, pero en test solo se vieron 31 de 246 dominios y su F1 cae de 0,924 a 0,388.
+\item \textbf{Diferencias de formato entre particiones.} En train y dev el texto ya empieza por el titular (97-99\,\%) y las cifras están anonimizadas (\code{*NUMBER*}); en test no. Sin corregirlo, un modelo aprendía diferencias de formato, no de contenido.
+\item \textbf{Estilo.} Las falsas tienen más titulares en mayúsculas (15\,\% frente a 1,5\,\%), menos cifras y un registro más oral. Un modelo con 10 rasgos de estilo ya da F1 0,704 en dev. Las palabras más discriminativas son de registro, no de hechos.
+\item \textbf{Fuerte cambio de dominio hacia test:} términos COVID en el 60\,\% de test frente al 3-4\,\% de train. Un clasificador adversarial distingue train+dev de test con AUC 0,93, y train de dev con 0,49: dev se parece a train y no a test.
+\end{itemize}
+\dec{(1) Preprocesado común (titular sin duplicar, limpieza de URLs, medios, \emph{datelines} y créditos; cifras $\rightarrow$ \code{NUM}). (2) Prohibido usar \code{Source}, \code{Link}, dominio y \code{Topic} como entrada. (3) Validación con \code{GroupKFold} por grupos de noticias parecidas. (4) Reglas de uso de test. (5) Asumir que \textbf{dev sobreestima} y preferir métodos que dependan menos del léxico de train, como los LLM. La hipótesis de que el estilo es un atajo, planteada aquí, se comprobó directamente en la fase~7.}
+
+%----------------------------------------------------------------------
+\subsection{Fase 2: baseline clásico}
+\preg{¿Cuánto se consigue con un clasificador clásico y dónde falla?}
+Probamos TF-IDF de palabras y de caracteres con regresión logística, SVM lineal y Naive Bayes, con \code{GroupKFold} y \emph{leave-topic-out} (\code{02\_baselines}). Todos quedan entre 0,77 y 0,81 de F1 en dev; el mejor es el SVM con n-gramas de caracteres (\textbf{char-SVM}: F1 0,806, AUC 0,886). Al mirar el comportamiento en test (exploración previa a la congelación) vimos que el AUC baja poco (0,81) pero, con el umbral por defecto, el modelo solo marca Fake el 31-34\,\% de las noticias. Es un problema de \textbf{calibración bajo cambio de dominio}, no de capacidad de ordenar: decidiendo por rango (marcar como Fake el 50\,\% con mayor puntuación) el F1 pasa de 0,65 a 0,74.
+\dec{char-SVM queda como \emph{baseline} de referencia. Aprendimos a informar siempre el porcentaje de predicciones Fake además de F1 y AUC.}
+
+%----------------------------------------------------------------------
+\subsection{Fase 3: LLM \emph{zero-shot} y \emph{few-shot}}
+\preg{¿Puede un LLM, sin entrenar, clasificar mejor que un modelo entrenado con el corpus?}
+Elegimos puntuar con \emph{logit\_diff} en lugar de generar texto: una pasada por noticia, sin parsear respuestas y con una puntuación continua. No usamos el modo de razonamiento (\emph{thinking}) de los modelos que lo tienen, porque entonces el primer token deja de ser la respuesta. El piloto \emph{zero-shot} en dev (\code{03\_llm}) dio:
+
+\begin{table}[H]
+\centering\small
+\begin{tabular}{@{}lccccc@{}}
+\toprule
+& Gemma 4 31B & Qwen3.8 27B & Llama 3.1 8B & Gemma 3 12B & Qwen3 8B \\
+\midrule
+AUC dev (\emph{zero-shot}) & \textbf{0,981} & 0,973 & 0,944 & 0,943 & 0,918 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Todos superan al char-SVM (0,886) sin ningún entrenamiento. Después probamos un prompt detallado, con criterios de verificación (lenguaje sensacionalista, coherencia, etc.), y \emph{few-shot} con $k = 0, 4, 8$ ejemplos de train~\cite{brown2020}. El prompt detallado no aportó. Los ejemplos sí: en Gemma el AUC sube de 0,981 a 0,985 y a 0,988, a cambio de pasar de 3,2 a 12,0\,s por noticia. También observamos que \code{p\_fake} está saturada (el 98,6\,\% de las noticias por debajo de 0,01 o por encima de 0,99): ordena bien, pero no es una probabilidad (véase la fase~10).
+\dec{Gemma~4~31B, prompt \code{base}, 8 ejemplos fijos (semilla 42) y criterio de mayor AUC fijado de antemano. En dev: AUC 0,988 [0,978; 0,996] y F1 0,942. Anotamos que 6 de las otras 9 configuraciones eran estadísticamente indistinguibles; la sensibilidad a esta elección se estudió en la fase~8.}
+
+%----------------------------------------------------------------------
+\subsection{Fase 4: RAG con ejemplos y con evidencias}
+\preg{¿Mejora el LLM si le damos información recuperada: ejemplos más parecidos o evidencias externas?}
+Probamos las dos formas naturales de RAG~\cite{lewis2020} para esta tarea (\code{04-rag\_ejemplos}, \code{05-rag\_evidencias}):
+\begin{itemize}
+\item \textbf{RAG A: ejemplos recuperados.} En lugar de los ejemplos fijos, los vecinos más parecidos de train según BGE-M3~\cite{bgem3}, idea basada en~\cite{liu2022}. No mejora (AUC 0,986 frente a 0,988, $p = 0{,}58$). La ganancia del \emph{few-shot} viene de \emph{dar ejemplos}, no de que sean parecidos: el voto de los vecinos por sí solo tiene AUC 0,555, porque los vecinos comparten tema y estilo, no la etiqueta.
+\item \textbf{RAG B: evidencias de Wikipedia.} El 53\,\% de las noticias recibe 1-3 artículos, pero en una revisión manual ninguno de 13 trataba el mismo hecho (4 la misma entidad, 9 ruido). Wikipedia no cubre noticias locales ni bulos.
+\end{itemize}
+\dec{Se mantienen los ejemplos fijos. El RAG B se descartó antes de gastar unas 3\,h de GPU en puntuarlo, y anotamos que haría falta otra fuente: verificadores. Lo retomamos al final (fase~9) con desmentidos reales. La interfaz \code{EvidenceSource} se diseñó para poder cambiar de fuente sin tocar el resto.}
+
+%----------------------------------------------------------------------
+\subsection{Fase 5: umbral y congelación}
+\preg{¿Dónde cortar, y conviene combinar el LLM con el SVM?}
+Solo con dev y las puntuaciones guardadas (\code{06\_calibracion}). El umbral óptimo en dev (8,0) sube el F1 de 0,942 a 0,956, pero en \emph{leave-topic-out} la mejora media es 0,0094, por debajo del mínimo de 0,01 que fijamos de antemano, y empeora en \emph{Politics}, el tema más numeroso. El F1 es estable entre $-5$ y $5$. El ensemble con el char-SVM empeora el AUC.
+\dec{Configuración congelada en \code{results/final/config\_final.json}: Gemma~4~31B, prompt \code{base}, $k = 8$, \textbf{umbral 0} y sin ensemble. La decisión por rango se guarda solo como variante descriptiva, porque usa la distribución del propio test.}
+
+%----------------------------------------------------------------------
+\subsection{Fase 6: evaluación final en test}\label{sec:test}
+Se ejecutó \code{run\_final.py evaluar -{}-final} una sola vez.
+
+\begin{table}[H]
+\centering\small
+\begin{tabular}{@{}lccc@{}}
+\toprule
+Sistema & F1 Fake [IC 95\,\%] & AUC [IC 95\,\%] & \% pred. Fake \\
+\midrule
+\textbf{Gemma 4 31B, $k=8$, umbral 0} & \textbf{0,857} [0,824; 0,888] & \textbf{0,951} [0,934; 0,967] & 40,6\,\% \\
+char-SVM, umbral 0 & 0,649 [0,597; 0,698] & 0,816 & 30,8\,\% \\
+\emph{Baseline} BERT oficial / mejor sistema 2021 & 0,7321 / 0,7666 & -- & -- \\
+\bottomrule
+\end{tabular}
+\caption{Evaluación final en test (572 noticias). Diferencia con el char-SVM: F1 +0,208 [0,159; 0,259], AUC +0,135 [0,102; 0,168].}
+\label{tab:test}
+\end{table}
+
+El LLM supera al mejor sistema de 2021 incluso con el extremo inferior de su IC. Su error es de calibración, como el del SVM: el AUC se mantiene, pero solo marca Fake el 40,6\,\% (precisión 0,957, \emph{recall} 0,776). El modelo es prudente y deja pasar bulos. El cambio de dominio COVID apenas le afecta (F1 0,844 frente a 0,871), mientras que el SVM sí lo nota (0,603 frente a 0,696). Comprobamos después, de forma descriptiva, que el umbral 8,0 descartado en la fase~5 habría bajado el F1 a 0,845, lo que respalda la decisión.
+
+Este resultado plantea una duda importante. Gemma~4 es de 2025-2026 y el corpus llega hasta 2021, así que el modelo puede haber visto estas noticias o conocer los hechos~\cite{sainz2023}. La segunda parte del proyecto intenta responder a esa duda.
+
+%----------------------------------------------------------------------
+\subsection{Fase 7: ¿por qué funciona? Contaminación, conocimiento y estilo}\label{sec:porque}
+
+\subsubsection{Memorización literal}\label{sec:memo}
+\preg{¿Ha memorizado el modelo el texto del corpus?}
+Medimos cuatro señales clásicas de datos vistos en el preentrenamiento: Min-K\% Prob~\cite{shi2024}, la verosimilitud, la razón con zlib~\cite{carlini2021} y la continuación \emph{greedy} del texto. Las comparamos entre el corpus y un control de 200 noticias publicadas en 2026, posteriores al corte de entrenamiento de Gemma~4 (enero de 2025). Primero lo hicimos con Qwen3-8B y después con el propio clasificador (\code{10\_memorizacion\_gemma}). Con Gemma, el AUC entre test y el control queda en 0,475-0,519 en las cuatro medidas: \textbf{no hay memorización literal}. Además, el AUC del clasificador es el mismo en los cuatro cuartiles de Min-K (0,974-0,995).
+
+\subsubsection{Conocimiento del hecho}\label{sec:conoc}
+\preg{Aunque no recuerde el texto, ¿conoce los hechos?}
+Preguntamos a Gemma, con solo el titular, «¿conocías este hecho?» y «¿ocurrió esto?». Dice conocer el 20-23\,\% de los titulares del corpus frente al 9,5\,\% del control (AUC 0,65-0,68): hay algo de conocimiento. Con solo el titular, «¿ocurrió?» separa las clases con AUC 0,841 en dev. Pero en noticias de 2026, que no puede conocer, sigue en 0,727: casi toda esa señal es el estilo del titular, y lo atribuible al conocimiento es como mucho 0,06-0,11. Además, en el cuartil de noticias donde el titular engaña al modelo, el clasificador con la noticia completa mantiene AUC 0,984.
+
+\subsubsection{Conjuntos recientes, posteriores al corte}
+\preg{¿Cuánto rinde con noticias que no ha podido ver?}
+A propuesta del profesor construimos dos conjuntos de 2026 a partir de 754 artículos descargados de medios y verificadores (\code{scrape\_recent}, \code{extract\_claims}):
+\begin{itemize}
+\item \textbf{Originales} (22 Fake + 22 True). Los bulos tal como circularon, copiados de los desmentidos, y noticias reales recortadas a la misma longitud. Ningún LLM interviene. Revisamos a mano los 262 desmentidos y aprovechamos 70.
+\item \textbf{Sintéticos} (54 + 54). Qwen3-8B escribe una noticia breve a partir de la afirmación falsa o del inicio de una noticia real. Usamos el mismo prompt para las dos clases y un generador de otra familia que el clasificador, y revisamos a mano los 148 textos (39 descartados, 12 editados).
+\end{itemize}
+Como referencia creamos \emph{dev\_corto}, dev recortado a la longitud de los sintéticos, para no confundir longitud con antigüedad.
+
+\begin{table}[H]
+\centering\small
+\begin{tabular}{@{}lccc@{}}
+\toprule
+AUC & dev\_corto (corpus) & originales (2026) & sintéticos (2026) \\
+\midrule
+Gemma 4 ($k = 8$) & 0,976 & 0,897 & 0,794 \\
+char-SVM & 0,716 & 0,616 & 0,604 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+El LLM baja con noticias posteriores a su corte, pero sigue muy por encima del SVM. Pero la caída en sintéticos mezcla dos cosas: que las noticias son nuevas (\emph{antigüedad}) y que las ha redactado otro modelo (\emph{estilo}).
+
+\subsubsection{Estilo frente a antigüedad: diseño 2$\times$2}
+\preg{¿El LLM pierde por no conocer los hechos o porque cambia la forma de escribir?}
+Para separar los dos efectos pasamos 140 noticias de dev por el mismo generador y con las mismas instrucciones que los sintéticos (\code{rewrite\_dev}). Revisamos los textos y quedaron 64 + 64, emparejados con su original. Así obtenemos las cuatro casillas: antiguo y reciente, cada uno con texto original y reescrito.
+
+\begin{table}[H]
+\centering\small
+\begin{tabular}{@{}lcc|lcc@{}}
+\toprule
+\multicolumn{3}{c|}{AUC del LLM} & \multicolumn{3}{c}{AUC del char-SVM} \\
+& original & reescrito & & original & reescrito \\
+\midrule
+antiguo & 0,976 & 0,921 & antiguo & 0,763 & 0,533 \\
+reciente & 0,897 & 0,794 & reciente & 0,616 & 0,604 \\
+\bottomrule
+\end{tabular}
+\caption{Diseño 2$\times$2. Efectos en el LLM (IC 95\,\% por \emph{bootstrap} pareado): reescribir 0,079 [0,005; 0,145]; antigüedad 0,103 [0,036; 0,178]; interacción no concluyente.}
+\label{tab:2x2}
+\end{table}
+
+\textbf{Los dos efectos existen, pero el estilo pesa mucho más en los modelos entrenados con el corpus.} Al reescribir dev, el LLM pierde 0,055 de AUC y el SVM 0,229, hasta quedar casi al azar (0,533). Hay un efecto de antigüedad en el LLM aun con el mismo estilo (0,127 con texto reescrito), que encaja con el conocimiento parcial del apartado~\ref{sec:conoc}. La literatura advierte que la estilometría por sí sola no basta para detectar noticias falsas~\cite{schuster2020,potthast2018}, y lo vemos en el SVM.
+
+\subsubsection{Validación del 2$\times$2: errores del texto reescrito}
+\preg{¿Es fiable la casilla «reescrito»?}
+Con texto reescrito el LLM marca Fake el 67\,\% de las noticias. Lo investigamos con tres comprobaciones:
+\begin{enumerate}
+\item El desplazamiento solo afecta a las verdaderas: 18 True pasan a Fake y solo 2 lo hacen al revés.
+\item La hipótesis «lo vago suena a falso» no se sostiene con medidas automáticas (ningún rasgo de vaguedad se asocia al margen, $|\rho| \le 0{,}16$).
+\item Revisamos los 128 reescritos sin ver la clase ni la predicción. Solo el 48\,\% es fiel al original, y el 9\,\% tiene un dato inventado o cambiado por el generador. En las True con un dato grave inventado, 5 de 6 se predicen Fake: el modelo detecta que el texto \emph{ya no es verdad}.
+\end{enumerate}
+Quitando esos textos, la caída por reescribir pasa de 0,055 a 0,038. Por último, puntuamos las 25 palabras de partida sin reescribir (\code{08\_sensibilidad\_entrada}): el AUC no cambia (+0,002), así que la caída viene de la reescritura y no de la pérdida de texto. Con 25 palabras de cuerpo, Gemma ya conserva casi todo el AUC (0,974 frente a 0,988), y sin titular apenas pierde (0,012).
+
+%----------------------------------------------------------------------
+\subsection{Fase 8: ¿es robusto a sus propias elecciones?}
+\preg{¿El resultado depende de los 8 ejemplos concretos o de su orden?}
+Evaluamos 9 variantes en dev (\code{12\_sensibilidad\_fewshot}): 4 semillas más (otros 8 ejemplos, sin ninguno en común) y 4 órdenes, incluidos todos los Fake al final, para buscar sesgo de recencia, descrito en~\cite{lu2022,zhao2021}. El AUC varía entre 0,986 y 0,989, menos que la incertidumbre de una sola ejecución (±0,009). Ninguna diferencia es significativa y no hay sesgo de recencia. El 96,6\,\% de las noticias recibe la misma predicción en las 9 variantes, y promediar prompts solo acierta una noticia más a cambio de 5 veces más cómputo. \textbf{La semilla 42 no fue afortunada}, y la caída de dev a test no se explica por la elección de los ejemplos. Para que este experimento fuera viable implementamos la caché del prefijo (sección~\ref{sec:arquitectura}).
+
+%----------------------------------------------------------------------
+\subsection{Fase 9: ¿se puede mejorar o complementar?}\label{sec:mejorar}
+
+\subsubsection{¿Fallan los modelos en noticias distintas?}
+\preg{Si los LLM fallan en noticias distintas, ¿los podemos combinar?}
+Comparamos los errores de 5 LLM \emph{zero-shot} en dev (\code{complementariedad}). Los errores se \emph{comparten}: 24 noticias fallan en 3 o más modelos, cuando por azar esperaríamos 4,7. Combinar los dos mejores (Gemma y Qwen con 8 ejemplos) no mejora ($\Delta$AUC +0,001, $\Delta$F1 +0,010 con IC que incluye 0), y añadir modelos más flojos empeora. Un \emph{ensemble} aprendido con regresión logística (\code{17\_ensemble\_llms}) corrige 3 falsos positivos (F1 0,942 $\rightarrow$ 0,953), pero el IC incluye el cero y se ajusta sobre las mismas noticias con las que se eligieron los modelos. Al leer las noticias que fallan todos, varias parecen tener una \textbf{etiqueta discutible} (por ejemplo, un titular absurdo sobre fútbol etiquetado como verdadero).
+
+\subsubsection{Fine-tuning de un encoder en español}
+\preg{¿Un modelo afinado, la técnica estándar y la del \emph{baseline} oficial, se comporta como el SVM o como el LLM?}
+Afinamos BETO~\cite{beto} y XLM-R~\cite{xlmr} (\code{13\_finetuning\_encoder}) eligiendo la tasa de aprendizaje y las épocas con \code{GroupKFold} en train, sin tocar dev, y promediando 3 semillas. BETO mejora claramente al SVM (AUC dev 0,938, test F1 0,758 / AUC 0,832), y supera al \emph{baseline} BERT oficial. Pero \textbf{al reescribir dev pierde 0,248 de AUC} (0,613, casi al azar), igual que el SVM. Con 676 noticias, lo que se aprende es cómo están escritas las falsas del corpus. Tampoco complementa a Gemma.
+
+\subsubsection{Sondas lineales sobre las capas de Gemma}
+\preg{¿Está la información en las representaciones internas aunque la respuesta no sea óptima?}
+Entrenamos una regresión logística sobre el estado oculto del último token en cada una de las 60 capas de Gemma~\cite{alain2017} y sobre BGE-M3 (\code{18\_sondas\_lineales}). En dev la sonda de la capa 39 (AUC 0,991, F1 0,964) supera a la respuesta directa \emph{zero-shot} (0,983 / 0,919) y a cualquier encoder afinado. Sin embargo, la ventaja no se traslada a los recientes (figura~\ref{fig:capas}), y la mejor capa cambia según el conjunto. La información está en el modelo, pero la sonda, entrenada con el corpus, vuelve a ajustarse a él.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.86\textwidth]{figuras/capas.png}
+\caption{AUC (arriba) y F1 (abajo) de una sonda lineal por capa de Gemma~4. En dev (izquierda) las capas intermedias igualan o superan a la respuesta directa del modelo (rojo). En los conjuntos de 2026 la mejor capa cambia y la elegida en dev (39) no destaca.}
+\label{fig:capas}
+\end{figure}
+
+\subsubsection{RAG con desmentidos de verificadores}
+\preg{Si el límite está en los hechos posteriores al corte, ¿ayuda recuperar desmentidos de verificadores?}
+Retomamos el RAG B, ahora como recuperación de afirmaciones ya verificadas (\emph{claim retrieval}~\cite{shaar2020}), con la fuente que faltaba: los 262 desmentidos de Newtral, EFE Verifica y Maldita (\code{14\_rag\_verificadores}). Al sistema congelado se le añaden los 3 desmentidos más parecidos según BGE-M3, \emph{excluyendo siempre el desmentido del que salió cada bulo}, porque si no habría una fuga directa. Hay dos controles: el mismo prompt con «sin evidencias», para separar el efecto del prompt, y dev, donde los desmentidos de 2026 son irrelevantes.
+
+\begin{table}[H]
+\centering\small
+\begin{tabular}{@{}lcccc@{}}
+\toprule
+AUC & congelado & mismo prompt sin evidencias & con desmentidos & solo recuperación \\
+\midrule
+dev & 0,988 & 0,986 & 0,987 & 0,566 \\
+originales & 0,897 & 0,903 & \textbf{0,946} & 0,791 \\
+sintéticos & 0,794 & 0,809 & \textbf{0,840} & 0,795 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Frente al sistema congelado, el AUC sube en los recientes: +0,050 [0,004; 0,110] y +0,046 [0,000; 0,090]. \textbf{Es el primer RAG que mejora algo}, y no perjudica en dev. Pero los controles matizan el resultado:
+\begin{itemize}
+\item Frente al mismo prompt sin evidencias, la mejora (+0,043 y +0,031) no es significativa ($p = 0{,}14$).
+\item El parecido con el desmentido más cercano ya separa las clases por sí solo (AUC 0,79), porque la base solo contiene desmentidos. En sintéticos, la evidencia empuja también noticias verdaderas hacia Fake cuando hay un desmentido del mismo tema pero de otro hecho.
+\end{itemize}
+Para un uso real haría falta también una base de noticias confirmadas como ciertas.
+
+%----------------------------------------------------------------------
+\subsection{Fase 10: ¿cómo se usaría en la práctica? }\label{sec:uso}
+\preg{¿Podemos dar una probabilidad fiable, o al menos saber cuándo dudar?}
+\begin{itemize}
+\item \textbf{Calibración} (\code{07\_calibracion\_probabilidades}). \emph{Temperature scaling}~\cite{guo2017} ($T = 6{,}14$) y Platt~\cite{platt1999} reducen el error de calibración (ECE) en todos los conjuntos (en test, de 0,128 a 0,097), pero ninguno queda bien calibrado fuera de dev. El sesgo cambia de signo según el conjunto: pocas Fake en test y demasiadas en sintéticos, así que un único ajuste no puede corregir los dos (figura~\ref{fig:fiabilidad} del apéndice).
+\item \textbf{\emph{Contextual calibration}}~\cite{zhao2021} (\code{08\_sensibilidad\_entrada}). Estima el sesgo del modelo con entradas vacías y lo resta. Aquí es un \textbf{resultado negativo}: el sesgo estimado es enorme (+20,6 hacia Fake), restarlo baja el F1 en los seis conjuntos (en test, descriptivo, de 0,857 a 0,759), y una entrada vacía no es neutra para esta tarea. Un aviso en el prompt de que puede haber noticias posteriores al entrenamiento tampoco ayuda.
+\item \textbf{Clasificación selectiva}~\cite{geifman2017} (\code{11\_clasificacion\_selectiva}). Usamos el margen $|\textit{logit\_diff}|$ como confianza y fijamos en dev el umbral que deja responder automáticamente al 80\,\% de las noticias. En test, enviar a revisión humana el 18,7\,\% de las noticias capturaría el 54\,\% de los fallos, y el riesgo de las respuestas automáticas baja del 12,9\,\% al 7,3\,\% (figura~\ref{fig:selectiva} del apéndice). En sintéticos el margen avisa mucho peor.
+\end{itemize}
+
+%----------------------------------------------------------------------
+\subsection{Técnicas consideradas y no realizadas}
+\begin{itemize}
+\item \textbf{MarIA} (RoBERTa en español del BSC) para el fine-tuning: sus pesos ya no están publicados en Hugging Face, así que usamos BETO y XLM-R.
+\item \textbf{Modo de razonamiento} de Qwen: incompatible con la puntuación por el primer token, y mucho más caro.
+\item \textbf{Ajustar el umbral con la distribución de test} (decisión por rango): mejora el F1 (0,878), pero es transductivo; solo se informa como variante.
+\item \textbf{Mini aplicación de demostración}: estaba prevista como opcional; preparamos la explicación por oclusión (\code{explain}), pero no llegamos a montarla.
+\item \textbf{Segundo anotador} para las 24 noticias difíciles y los 128 reescritos: las conclusiones sobre ruido de etiqueta dependen de una sola persona.
+\end{itemize}
+
+%======================================================================
+\section{Resumen de resultados}
+%======================================================================
+
+\begin{table}[H]
+\centering\small
+\begin{tabular}{@{}lccccc@{}}
+\toprule
+& \multicolumn{3}{c}{AUC} & \multicolumn{2}{c}{Test} \\
+\cmidrule(lr){2-4}\cmidrule(l){5-6}
+Sistema & dev & dev reescrito & originales 2026 & F1 Fake & AUC \\
+\midrule
+char-SVM (TF-IDF caracteres) & 0,886 & 0,533 & 0,616 & 0,649 & 0,816 \\
+XLM-R afinado & 0,889 & 0,559 & 0,776 & 0,674 & 0,808 \\
+BETO afinado & 0,938 & 0,613 & 0,829 & 0,758 & 0,832 \\
+Gemma 4, \emph{zero-shot} & 0,981 & -- & -- & -- & -- \\
+\textbf{Gemma 4, $k = 8$ (sistema final)} & \textbf{0,988} & \textbf{0,921} & 0,897 & \textbf{0,857} & \textbf{0,951} \\
+Gemma 4, $k = 8$ + desmentidos & 0,987 & -- & \textbf{0,946} & -- & -- \\
+\bottomrule
+\end{tabular}
+\caption{Resumen. «dev reescrito»: las mismas noticias redactadas por otro modelo (subconjunto de 128; el AUC de referencia del LLM sin reescribir es 0,976). Los números de test de BETO y XLM-R son descriptivos, posteriores a la evaluación oficial.}
+\label{tab:resumen}
+\end{table}
+
+\begin{table}[H]
+\centering\small
+\begin{tabularx}{\textwidth}{@{}>{\raggedright\arraybackslash}p{4.4cm}>{\raggedright\arraybackslash}p{2.1cm}L@{}}
+\toprule
+Técnica & ¿Funcionó? & Por qué \\
+\midrule
+Limpieza de fugas (fuente, formato) & Sí, necesaria & Sin ella los modelos aprenden el medio y no la noticia. \\
+LLM \emph{zero-shot} y \emph{few-shot} & Sí & Mucho mejor que los clásicos; los ejemplos suman +0,007 de AUC. \\
+Prompt detallado & No & Diferencias dentro del ruido. \\
+RAG A (ejemplos parecidos) & No & Los vecinos comparten tema y estilo, no etiqueta. \\
+RAG B (Wikipedia) & No & Wikipedia no cubre estos hechos. \\
+RAG con verificadores & Parcial & +0,05 de AUC en 2026, pero no significativo frente a su control. \\
+Umbral óptimo, \emph{ensemble} con SVM & No & No generalizan entre temas. \\
+\emph{Ensembles} de LLM & No & Errores compartidos; ganancia no significativa. \\
+Fine-tuning de encoders & Parcial & Mejor que el SVM, pero aprende el estilo de train. \\
+Sondas lineales & Parcial & Mejores en dev, no fuera. \\
+\emph{Temperature scaling} / Platt & Parcial & Mejora el ECE, no calibra fuera de dev. \\
+\emph{Contextual calibration} & No & La entrada vacía no es neutra en esta tarea. \\
+Clasificación selectiva & Sí & El margen localiza la mitad de los errores. \\
+\bottomrule
+\end{tabularx}
+\caption{Balance de las técnicas probadas.}
+\end{table}
+
+%======================================================================
+\section{Conclusiones}
+%======================================================================
+
+\begin{enumerate}
+\item \textbf{Un LLM grande con \emph{few-shot} es claramente el mejor sistema}, sin entrenar con el corpus: F1 0,857 en test, frente a 0,7666 del ganador de 2021, 0,758 de BETO afinado y 0,649 de nuestro SVM. Su ventaja se mantiene con texto corto, con texto reescrito y con noticias de 2026.
+\item \textbf{No funciona por memorizar}. No hay memorización literal, y el conocimiento de los hechos explica una parte pequeña: el clasificador mantiene un AUC de 0,98 en las noticias que menos conoce.
+\item \textbf{La diferencia con los modelos entrenados es el estilo}. El SVM, BETO y las sondas aprenden cómo están escritas las falsas del corpus y se desploman al cambiar la redacción; el LLM pierde poco. Dev, que se parece mucho a train, infla a los modelos clásicos, y por eso su caída a test es mucho mayor.
+\item \textbf{El límite del LLM son los hechos nuevos}. El efecto de antigüedad del 2$\times$2 y la caída en los conjuntos de 2026 lo muestran. Recuperar desmentidos ayuda algo, pero solo si la base cubre el hecho, y una base hecha solo de desmentidos introduce su propio sesgo.
+\item \textbf{Casi nada de lo que se le añade mejora al LLM}, y los errores restantes son noticias difíciles para todos los modelos, a veces con etiqueta discutible. El margen del modelo sí es útil para decidir qué revisar a mano.
+\item \textbf{Lección de método}: varias mejoras aparentes (umbral óptimo, \emph{ensembles}, RAG, sondas) se desvanecieron al aplicar un control adecuado, validar en otro conjunto o mirar el IC. Sin esas comprobaciones, habríamos sacado conclusiones equivocadas.
+\end{enumerate}
+
+\textbf{Limitaciones.}
+\begin{itemize}
+\item Los conjuntos son pequeños (dev 290; recientes 44 y 108) y los IC, anchos.
+\item Test se usó una vez, y no se puede separar la caída de dev a test entre el cambio de dominio y el optimismo de haber elegido en dev.
+\item La contaminación no se puede descartar del todo.
+\item Usamos los modelos cuantizados a 4 bits, y casi todo el análisis se hizo con un único modelo y un único prompt.
+\item Las revisiones manuales son de un solo anotador.
+\end{itemize}
+
+%======================================================================
+\section{Organización}
+%======================================================================
+
+\textbf{Flujo de trabajo.}
+\begin{itemize}
+\item Los notebooks se guardan ejecutados, con sus salidas, y los resultados de cada experimento en su carpeta de \code{results/}.
+\item El diario (\code{doc/diario\_trabajo.md}) se escribió conforme se terminaba cada tarea, y el reparto lo hicimos hablando entre nosotros.
+\item Tras la evaluación final, hicimos un plan con tareas independientes para poder trabajar en paralelo en Kaggle, cada uno haciendo cosas distintas.
+\end{itemize}
+
+%======================================================================
+% BIBLIOGRAFÍA
+%======================================================================
+\begin{thebibliography}{99}\small
+\setlength{\itemsep}{1pt}
+
+\bibitem{fakedes} H. Gómez-Adorno, J.\,P. Posadas-Durán, G. Bel-Enguix y C. Porto Capetillo. Overview of FakeDeS at IberLEF 2021: Fake News Detection in Spanish Shared Task. \emph{Procesamiento del Lenguaje Natural}, 67:223-231, 2021. \url{https://sites.google.com/view/fakedes}
+
+\bibitem{posadas2019} J.\,P. Posadas-Durán, H. Gómez-Adorno, G. Sidorov y J.\,J. Moreno Escobar. Detection of fake news in a new corpus for the Spanish language. \emph{Journal of Intelligent \& Fuzzy Systems}, 36(5):4869-4876, 2019.
+
+\bibitem{brown2020} T. Brown et al. Language Models are Few-Shot Learners. En \emph{NeurIPS}, 2020.
+
+\bibitem{lewis2020} P. Lewis et al. Retrieval-Augmented Generation for Knowledge-Intensive NLP Tasks. En \emph{NeurIPS}, 2020.
+
+\bibitem{liu2022} J. Liu, D. Shen, Y. Zhang, B. Dolan, L. Carin y W. Chen. What Makes Good In-Context Examples for GPT-3? En \emph{DeeLIO Workshop (ACL)}, 2022.
+
+\bibitem{bgem3} J. Chen, S. Xiao, P. Zhang, K. Luo, D. Lian y Z. Liu. BGE M3-Embedding: Multi-Lingual, Multi-Functionality, Multi-Granularity Text Embeddings Through Self-Knowledge Distillation. \emph{arXiv:2402.03216}, 2024.
+
+\bibitem{shaar2020} S. Shaar, N. Babulkov, G. Da San Martino y P. Nakov. That is a Known Lie: Detecting Previously Fact-Checked Claims. En \emph{ACL}, 2020.
+
+\bibitem{shi2024} W. Shi et al. Detecting Pretraining Data from Large Language Models. En \emph{ICLR}, 2024.
+
+\bibitem{carlini2021} N. Carlini et al. Extracting Training Data from Large Language Models. En \emph{USENIX Security Symposium}, 2021.
+
+\bibitem{sainz2023} O. Sainz, J.\,A. Campos, I. García-Ferrero, J. Etxaniz, O. Lopez de Lacalle y E. Agirre. NLP Evaluation in trouble: On the Need to Measure LLM Data Contamination for each Benchmark. En \emph{Findings of EMNLP}, 2023.
+
+\bibitem{potthast2018} M. Potthast, J. Kiesel, K. Reinartz, J. Bevendorff y B. Stein. A Stylometric Inquiry into Hyperpartisan and Fake News. En \emph{ACL}, 2018.
+
+\bibitem{schuster2020} T. Schuster, R. Schuster, D.\,J. Shah y R. Barzilay. The Limitations of Stylometry for Detecting Machine-Generated Fake News. \emph{Computational Linguistics}, 46(2):499-510, 2020.
+
+\bibitem{lu2022} Y. Lu, M. Bartolo, A. Moore, S. Riedel y P. Stenetorp. Fantastically Ordered Prompts and Where to Find Them: Overcoming Few-Shot Prompt Order Sensitivity. En \emph{ACL}, 2022.
+
+\bibitem{zhao2021} Z. Zhao, E. Wallace, S. Feng, D. Klein y S. Singh. Calibrate Before Use: Improving Few-Shot Performance of Language Models. En \emph{ICML}, 2021.
+
+\bibitem{guo2017} C. Guo, G. Pleiss, Y. Sun y K.\,Q. Weinberger. On Calibration of Modern Neural Networks. En \emph{ICML}, 2017.
+
+\bibitem{platt1999} J. Platt. Probabilistic Outputs for Support Vector Machines and Comparisons to Regularized Likelihood Methods. En \emph{Advances in Large Margin Classifiers}, MIT Press, 1999.
+
+\bibitem{geifman2017} Y. Geifman y R. El-Yaniv. Selective Classification for Deep Neural Networks. En \emph{NeurIPS}, 2017.
+
+\bibitem{alain2017} G. Alain e Y. Bengio. Understanding intermediate layers using linear classifier probes. \emph{ICLR Workshop}, 2017 (\emph{arXiv:1610.01644}).
+
+\bibitem{beto} J. Cañete, G. Chaperon, R. Fuentes, J.-H. Ho, H. Kang y J. Pérez. Spanish Pre-Trained BERT Model and Evaluation Data. En \emph{PML4DC Workshop (ICLR)}, 2020.
+
+\bibitem{xlmr} A. Conneau et al. Unsupervised Cross-lingual Representation Learning at Scale. En \emph{ACL}, 2020.
+
+\bibitem{dettmers2023} T. Dettmers, A. Pagnoni, A. Holtzman y L. Zettlemoyer. QLoRA: Efficient Finetuning of Quantized LLMs. En \emph{NeurIPS}, 2023.
+
+\bibitem{wolf2020} T. Wolf et al. Transformers: State-of-the-Art Natural Language Processing. En \emph{EMNLP: System Demonstrations}, 2020.
+
+\bibitem{pedregosa2011} F. Pedregosa et al. Scikit-learn: Machine Learning in Python. \emph{Journal of Machine Learning Research}, 12:2825-2830, 2011.
+
+\bibitem{efron1993} B. Efron y R.\,J. Tibshirani. \emph{An Introduction to the Bootstrap}. Chapman \& Hall, 1993.
+
+\bibitem{qwen3} Qwen Team. Qwen3 Technical Report. \emph{arXiv:2505.09388}, 2025.
+
+\bibitem{llama3} A. Grattafiori et al. The Llama 3 Herd of Models. \emph{arXiv:2407.21783}, 2024.
+
+\bibitem{gemma3} Gemma Team. Gemma 3 Technical Report. \emph{arXiv:2503.19786}, 2025.
+
+\end{thebibliography}
+
+%======================================================================
+% APÉNDICES (no cuentan para el límite de páginas)
+%======================================================================
+\clearpage
+\appendix
+\section{Figuras adicionales}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{figuras/riesgo_cobertura.png}
+\caption{Clasificación selectiva: error de las respuestas automáticas (riesgo) según el porcentaje de noticias que se responden sin revisión (cobertura), ordenando por el margen $|\textit{logit\_diff}|$. La línea discontinua es revisar al azar; el punto, el umbral fijado en dev.}
+\label{fig:selectiva}
+\end{figure}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{figuras/fiabilidad.png}
+\caption{Diagramas de fiabilidad de \code{p\_fake} original, con \emph{temperature scaling} y con Platt (el tamaño del punto indica cuántas noticias hay en cada intervalo). Fuera de dev ninguna versión sigue la diagonal.}
+\label{fig:fiabilidad}
+\end{figure}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{figuras/rag_verificadores.png}
+\caption{RAG con desmentidos de verificadores: AUC y F1 Fake (IC 95\,\%) del sistema congelado, del mismo prompt sin evidencias y de las dos variantes con desmentidos.}
+\end{figure}
+
+\section{Notebooks del repositorio}
+\begin{table}[H]
+\centering\small
+\begin{tabularx}{\textwidth}{@{}lLc@{}}
+\toprule
+Notebook & Contenido & GPU \\
+\midrule
+\code{01\_eda} & Análisis exploratorio: fugas por fuente, formato, estilo, cambio de dominio & No \\
+\code{02\_baselines} & TF-IDF con LR, SVM y NB; \code{GroupKFold} y \emph{leave-topic-out} & No \\
+\code{03\_llm} & LLM \emph{zero-shot} y \emph{few-shot}; elección de la configuración & Sí \\
+\code{04-rag\_ejemplos} & RAG A: ejemplos recuperados con BGE-M3 & Sí \\
+\code{05-rag\_evidencias} & RAG B: evidencias de Wikipedia (descartado) & Sí \\
+\code{06\_calibracion} & Umbral, \emph{leave-topic-out}, \emph{ensemble} con SVM; congelación & No \\
+\code{07\_calibracion\_probabilidades} & ECE, \emph{temperature scaling} y Platt & No \\
+\code{08\_sensibilidad\_entrada} & Recortar, sin titular, \emph{contextual calibration}, aviso de fecha & Sí \\
+\code{10\_memorizacion\_gemma} & Memorización literal y conocimiento del hecho & Sí \\
+\code{11\_clasificacion\_selectiva} & Riesgo-cobertura & No \\
+\code{12\_sensibilidad\_fewshot} & Semillas y órdenes de los ejemplos & Sí \\
+\code{13\_finetuning\_encoder} & Fine-tuning de BETO y XLM-R & Sí \\
+\code{14\_rag\_verificadores} & RAG con desmentidos de verificadores & Sí \\
+\code{17\_ensemble\_llms} & \emph{Ensemble} aprendido de Gemma y Qwen & No \\
+\code{18\_sondas\_lineales} & Sondas lineales sobre BGE-M3 y las capas de Gemma & Sí \\
+\bottomrule
+\end{tabularx}
+\caption{Notebooks. El diseño 2$\times$2, los conjuntos recientes y la complementariedad se ejecutan con scripts de \code{src/}. Los huecos en la numeración son números que no se llegaron a usar.}
+\end{table}
+
+\end{document}

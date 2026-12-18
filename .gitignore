@@ -229,6 +229,10 @@ data/*
 # Documentación local (se ignora el contenido, se mantiene la carpeta)
 doc/*
 !doc/.gitkeep
+!doc/diario_trabajo.md
+!doc/tareas_equipo.md
+!doc/memoria/
+!doc/Memoria_TAPLN.pdf
 
 # Resultados (se ignora el contenido, se mantiene la carpeta): se regeneran ejecutando los notebooks
 results/*
@@ -269,3 +273,6 @@ results/sensibilidad_entrada/*.zip
 # RAG con verificadores (cuestan GPU de Kaggle; el notebook 14 los reutiliza)
 !results/rag_verificadores/
 results/rag_verificadores/*.zip
+
+# Zip de entrega
+TAPLN_Romay_Toja_Fojo.zip
