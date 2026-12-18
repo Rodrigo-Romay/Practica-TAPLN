@@ -12,7 +12,7 @@ Protocolo (nada se elige con dev ni con test):
   4. Test, solo descriptivo: modelo entrenado con train + dev, como el SVM y los ejemplos del LLM en la
      evaluación final. Cada uso de test queda registrado (`evaluation.evaluate_predictions(final=True)`).
 
-Puntuación: `logit_diff` = logit(Fake) − logit(True); umbral 0, como el resto de sistemas.
+Puntuación: `logit_diff` = logit(Fake) - logit(True); umbral 0, como el resto de sistemas.
 
   python src/finetune_encoder.py cv --modelo beto        # GPU
   python src/finetune_encoder.py final --modelo beto     # GPU (usa la configuración elegida en cv)
@@ -123,7 +123,7 @@ def _batches(enc, labels, idx, batch: int, tok):
 
 @torch.no_grad()
 def predict(model, tok, texts, max_len: int = MAX_LEN, batch: int = 32) -> np.ndarray:
-    """logit_diff = logit(Fake) − logit(True) de cada texto."""
+    """logit_diff = logit(Fake) - logit(True) de cada texto."""
     model.eval()
     dev = _device()
     enc = _encode(tok, texts, max_len)
@@ -258,7 +258,7 @@ def choose_config(cv: pd.DataFrame) -> dict:
 def run_final(clave: str, sets: dict, config: dict, out_dir, semillas=SEMILLAS, loader=None, **kw) -> list:
     """Por semilla: entrena con train y puntúa CONJUNTOS; entrena con train + dev y puntúa test.
 
-    Guarda `scores_<clave>_s<semilla>.csv` (conjunto, Id, label, logit_diff; en test label = −1, como en
+    Guarda `scores_<clave>_s<semilla>.csv` (conjunto, Id, label, logit_diff; en test label = -1, como en
     los ficheros de puntuación del LLM). Reanudable por semilla y por parte.
     """
     out_dir = Path(out_dir)

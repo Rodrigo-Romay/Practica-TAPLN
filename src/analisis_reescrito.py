@@ -1,7 +1,7 @@
 """Análisis de errores de `dev_reescrito`: ¿por qué el LLM marca más Fake al reescribir?
 
 Con el texto reescrito el LLM (configuración congelada, umbral 0) predice Fake el 67 % de las veces, frente
-al 50 % real. Hipótesis de partida: «lo vago y neutro le suena a Fake». Este script solo usa puntuaciones ya
+al 50 % real. Hipótesis de partida: "lo vago y neutro le suena a Fake". Este script solo usa puntuaciones ya
 guardadas (CPU, sin etiquetas de test):
 
   1. ¿Qué cambia el margen (`logit_diff`) al reescribir, por clase? Cada noticia se compara con ella misma
@@ -26,7 +26,7 @@ import data_utils as du  # noqa: E402
 
 N_BOOT = 2000
 
-# Coletillas de «no se sabe nada más» y frases genéricas típicas de un texto de relleno.
+# Coletillas de "no se sabe nada más" y frases genéricas típicas de un texto de relleno.
 VAGUE = (r"no se (?:brind|proporcion|especific|detall|revel|ha dado|han dado|mencion|inform)\w*|se desconoc\w*|"
          r"sin (?:detalles|ofrecer|profundizar|aportar|precisar)|aún no|se espera|podría|posible|supuest\w+|"
          r"según|se informó|se reporta|se menciona|se señal\w+")
@@ -109,7 +109,7 @@ VERDICTS = ("fiel", "relleno", "inv_leve", "inv_grave")
 def review_by_verdict(table: pd.DataFrame, review: pd.DataFrame) -> pd.DataFrame:
     """Revisión manual de los reescritos (veredicto por texto) frente a la decisión del LLM, por clase.
 
-    Veredictos: fiel; relleno (añade «no se detalla…» o similar); inv_leve (añade un dato plausible);
+    Veredictos: fiel; relleno (añade "no se detalla..." o similar); inv_leve (añade un dato plausible);
     inv_grave (inventa o cambia un dato, o pierde la afirmación del material).
     """
     t = table.merge(review[["Id_dev", "veredicto"]], on="Id_dev", validate="one_to_one")

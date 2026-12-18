@@ -13,13 +13,13 @@ fijos (semilla 42, 150 palabras; como `evaluate_recent.py`) y umbral 0.
 Reglas contra la fuga:
   - Se excluye siempre el desmentido del que salió la noticia (mismo `Link`). Las Fake de originales son el
     bulo citado dentro de ese desmentido y las de sintéticos se generaron a partir de él.
-  - Condición `estricta`: además se excluyen los casi duplicados de ese desmentido (coseno ≥ `UMBRAL_DUP` con
+  - Condición `estricta`: además se excluyen los casi duplicados de ese desmentido (coseno >= `UMBRAL_DUP` con
     él), es decir, otros verificadores desmintiendo el mismo bulo. Mide cuánto viene de encontrar *el mismo
     bulo* y cuánto de encontrar desmentidos *del mismo tema*. `UMBRAL_DUP` se fija antes de ver resultados.
   - Las True son noticias reales: no tienen desmentido de origen y no se excluye nada.
 
 Condiciones (`CONDICIONES`), todas con el prompt `evidencias`:
-  - `sin_evidencia`: el bloque dice «ninguna». Separa el efecto del prompt del de las evidencias.
+  - `sin_evidencia`: el bloque dice "ninguna". Separa el efecto del prompt del de las evidencias.
   - `verificadores`: los 3 desmentidos más parecidos, sin el de origen.
   - `estricta`: igual, sin el de origen ni sus casi duplicados.
 La referencia sin RAG son las puntuaciones congeladas ya guardadas (`results/llm`, `results/recent`).
@@ -61,7 +61,7 @@ NOMBRE_PROMPT = {"sin_evidencia": "rvnula", "verificadores": "rvverif", "estrict
 PLAN = [("verificadores", RECIENTES), ("sin_evidencia", RECIENTES), ("estricta", RECIENTES),
         ("verificadores", ("dev",)), ("sin_evidencia", ("dev",))]
 SISTEMAS = ("congelado",) + CONDICIONES
-# Resto del scraping de Newtral: «body.logged-in .ntr-unete{display:none!important}»
+# Resto del scraping de Newtral: "body.logged-in .ntr-unete{display:none!important}"
 CSS = re.compile(r"body\.[\w\-]+(?:\s+\.[\w\-]+)*\s*\{[^{}]*\}")
 
 
@@ -290,7 +290,7 @@ COMPARACIONES = [("sin_evidencia", "congelado"), ("verificadores", "congelado"),
 
 
 def paired_table(scores: pd.DataFrame, pares=COMPARACIONES, n_boot: int = er.N_BOOT) -> pd.DataFrame:
-    """A − B con bootstrap pareado (mismas noticias, mismas réplicas): F1 Fake y AUC."""
+    """A - B con bootstrap pareado (mismas noticias, mismas réplicas): F1 Fake y AUC."""
     filas = []
     for c in CONJUNTOS:
         for a, b in pares:
@@ -306,7 +306,7 @@ def paired_table(scores: pd.DataFrame, pares=COMPARACIONES, n_boot: int = er.N_B
 
 def shift_table(scores: pd.DataFrame, pares=(("verificadores", "sin_evidencia"), ("estricta", "sin_evidencia"),
                                              ("sin_evidencia", "congelado"))) -> pd.DataFrame:
-    """Cambio de margen por clase (A − B): mediana, % que sube hacia Fake y decisiones que cambian."""
+    """Cambio de margen por clase (A - B): mediana, % que sube hacia Fake y decisiones que cambian."""
     filas = []
     for c in CONJUNTOS:
         for a, b in pares:
@@ -324,7 +324,7 @@ def shift_table(scores: pd.DataFrame, pares=(("verificadores", "sin_evidencia"),
 
 
 def retrieval_summary(retr: pd.DataFrame) -> pd.DataFrame:
-    """Por conjunto y condición: coseno del primer desmentido por clase y AUC de «solo recuperación»
+    """Por conjunto y condición: coseno del primer desmentido por clase y AUC de "solo recuperación"
     (el coseno del primero como puntuación de Fake: cuánto delata la recuperación la clase por sí sola)."""
     top = retr[retr["rank"] == 1]
     filas = []

@@ -1,7 +1,7 @@
 """Clasificación zero/few-shot con LLMs abiertos (pensado para Kaggle, GPU T4/P100).
 
 No se genera texto: se hace una sola pasada por el modelo y se lee la probabilidad del
-primer token de la respuesta («Falsa» frente a «Verdadera»). Así cada noticia tiene una
+primer token de la respuesta ("Falsa" frente a "Verdadera"). Así cada noticia tiene una
 puntuación continua (p_fake) y se pueden calcular AUC y la decisión por rango, igual que
 con los baselines TF-IDF.
 """

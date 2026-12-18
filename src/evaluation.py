@@ -181,10 +181,10 @@ def with_ci(row: dict, ci: dict) -> dict:
 
 def paired_bootstrap(y_true, pred_a, pred_b, scores_a=None, scores_b=None, n_boot: int = 2000,
                      alpha: float = 0.05, seed: int = SEED) -> dict:
-    """Comparación pareada A − B con las mismas réplicas para los dos sistemas.
+    """Comparación pareada A - B con las mismas réplicas para los dos sistemas.
 
     Devuelve, para F1 Fake y AUC: diferencia observada, IC percentil y p bilateral
-    (2 × la menor de las fracciones de réplicas con diferencia <= 0 o >= 0).
+    (2 x la menor de las fracciones de réplicas con diferencia <= 0 o >= 0).
     """
     idx = _boot_idx(len(y_true), n_boot, seed)
     ma = _boot_metrics(y_true, pred_a, scores_a, idx)
@@ -206,7 +206,7 @@ def paired_bootstrap(y_true, pred_a, pred_b, scores_a=None, scores_b=None, n_boo
 # --- Sensibilidad y calibración (solo train/dev) ---
 
 def rank_sensitivity(y_true, scores, fracs=RANK_FRACS, ids=None, name: str = "") -> pd.DataFrame:
-    """F1 de la decisión por rango para varias proporciones asumidas de Fake (40–60 %).
+    """F1 de la decisión por rango para varias proporciones asumidas de Fake (40-60 %).
 
     Es informativo: no se elige ninguna proporción con esta tabla.
     """
@@ -260,7 +260,7 @@ def evaluate_breakdown(meta: pd.DataFrame, y_true, y_pred, scores=None, name: st
                        satira: bool = False) -> pd.DataFrame:
     """Métricas por subgrupo: COVID / no COVID, longitud y con / sin titular.
 
-    Con satira=True (dev) añade «Fake satíricas» y «Fake no satíricas», cada una frente a todas
+    Con satira=True (dev) añade "Fake satíricas" y "Fake no satíricas", cada una frente a todas
     las verdaderas (así el AUC mide lo bien que se separa ese tipo de Fake de las noticias reales).
     """
     y, p = np.asarray(y_true), np.asarray(y_pred)
