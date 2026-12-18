@@ -1,0 +1,3 @@
+fecha	sistema	quien	nota
+2026-12-11T19:21:41	gemma4-31b	Hugo Toja	FINAL; prompt fs8base; 06_calibracion: solo dev y leave-topic-out; test sin etiquetas
+2026-12-11T19:21:43	tfidf-char-svm	Hugo Toja	FINAL; prompt tfidf; 06_calibracion: solo dev y leave-topic-out; test sin etiquetas

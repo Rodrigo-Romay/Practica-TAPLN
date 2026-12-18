@@ -18,7 +18,7 @@ El sistema final es **Gemma 4 31B** (`google/gemma-4-31B-it`, 4 bits) con 8 ejem
 | *Baseline* oficial BERT (organizadores) | – | 0,7321 | – |
 | Mejor sistema de FakeDeS 2021 | – | 0,7666 | – |
 
-Test se evaluó **una sola vez** con la configuración congelada. Las evaluaciones descriptivas posteriores (como la del encoder) se indican como tales en el diario y quedan en un registro local, `results/test_evaluations.log`. La comparación con la competición es orientativa: un LLM de 2025-2026 puede haber visto noticias del corpus, que llega hasta 2021. Eso es justo lo que estudian los experimentos de la segunda parte.
+Test se evaluó **una sola vez** con la configuración congelada. La evaluación final quedó registrada en [`results/test_evaluations.log`](results/test_evaluations.log). Las evaluaciones descriptivas posteriores (como la del encoder) se indican como tales en el diario. La comparación con la competición es orientativa: un LLM de 2025-2026 puede haber visto noticias del corpus, que llega hasta 2021. Eso es justo lo que estudian los experimentos de la segunda parte.
 
 ## Qué hemos aprendido
 
