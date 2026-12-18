@@ -1,4 +1,4 @@
-"""Diseño 2×2: dev reescrito con el mismo generador que los sintéticos.
+"""Diseño 2x2: dev reescrito con el mismo generador que los sintéticos.
 
 Pregunta: la caída del LLM en `sinteticos` (AUC -0,18 frente a dev_corto) ¿se debe a que las noticias son
 recientes o a que el generador neutraliza el estilo? Para separarlo hace falta pasar noticias antiguas
@@ -45,7 +45,7 @@ PER_CLASS = 70          # los sintéticos pasaron de 148 generados a 54+54 aprob
 DEFAULT_LENGTHS = (23, 26, 27, 29)
 MIN_MATERIAL = 15       # palabras mínimas del material
 PLACEHOLDER = re.compile(r"\*(?:NUMBER|URL)\*", re.I)
-DATELINE_CAPS = re.compile(r"\b[A-ZÁÉÍÓÚÑ]{2,}(?: [A-ZÁÉÍÓÚÑ]{2,})?\s*\.\s?[-–—]+\s")   # «CDMX.- », «MEX.- »
+DATELINE_CAPS = re.compile(r"\b[A-ZÁÉÍÓÚÑ]{2,}(?: [A-ZÁÉÍÓÚÑ]{2,})?\s*\.\s?[-–—]+\s")   # "CDMX.- ", "MEX.- "
 
 
 def material_lengths(path: Path) -> list:

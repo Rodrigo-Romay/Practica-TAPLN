@@ -14,11 +14,11 @@ Referencias:
   - dev_corto  : dev recortado a la longitud de los textos sintéticos. Los conjuntos recientes son
                  mucho más cortos que el corpus; sin esta referencia, una caída por longitud se
                  confundiría con una caída por antigüedad.
-Diseño 2×2 (si está dev_reescrito): separa el efecto de reescribir del de la antigüedad.
+Diseño 2x2 (si está dev_reescrito): separa el efecto de reescribir del de la antigüedad.
                        texto original      reescrito por el generador
     antiguo (dev)      dev_corto           dev_reescrito
     reciente           originales          sinteticos
-«Reescribir» cambia el estilo y también quita información (el generador parte de unas 25 palabras), así que
+"Reescribir" cambia el estilo y también quita información (el generador parte de unas 25 palabras), así que
 es el efecto de las dos cosas juntas.
 Control `svm_interno`: AUC de un SVM entrenado y validado dentro del propio conjunto. Si es alto, las
 dos clases se distinguen por tema o estilo y el resultado en ese conjunto dice poco.
@@ -178,7 +178,7 @@ def internal_auc(df: pd.DataFrame, media_re, baseline: dict) -> float:
 
 
 def drops(data: dict, ref: str, new: str, n_boot: int = N_BOOT) -> list:
-    """Caída (referencia − conjunto nuevo) de cada sistema y diferencia de caídas LLM − SVM, con IC 95 %.
+    """Caída (referencia - conjunto nuevo) de cada sistema y diferencia de caídas LLM - SVM, con IC 95 %.
 
     Los dos conjuntos se remuestrean por separado; dentro de cada uno, las mismas réplicas para los dos
     sistemas. data[conjunto] = (y, {sistema: (score, umbral)}).

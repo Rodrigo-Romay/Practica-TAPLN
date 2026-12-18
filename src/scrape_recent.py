@@ -47,7 +47,7 @@ FEEDS = {   # nombre: (url, label, kind)
     "Newtral":       ("https://www.newtral.es/zona-verificacion/feed/", 1, "desmentido"),
     "EFE Verifica":  ("https://verifica.efe.com/feed/", 1, "desmentido"),
 }
-# Verificadores: solo desmentidos (no guías, explicativos ni «es cierto que…»).
+# Verificadores: solo desmentidos (no guías, explicativos ni "es cierto que...").
 DEBUNK_RE = re.compile(r"\b(no,|falso|falsa|bulo|enga[ñn]os|manipulad|no es (cierto|real|actual)|"
                        r"no (hay|existe) (constancia|prueba)|desmiente|montaje|fake)", re.I)
 TAG_RE = re.compile(r"<[^>]+>")

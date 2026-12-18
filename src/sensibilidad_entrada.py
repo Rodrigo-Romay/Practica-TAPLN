@@ -3,8 +3,8 @@
 ¿Cómo cambia la decisión si cambia lo que se le da? Cinco pruebas, todas descriptivas:
 
   A. material      las ~25 palabras de partida del generador, sin reescribir (separa recortar de reescribir)
-  B. contextual    entradas vacías («N/A»…) para estimar el sesgo de nivel (Zhao et al., 2021)
-  C. fecha         aviso «las noticias pueden ser posteriores a tu entrenamiento» en las 4 casillas del 2×2
+  B. contextual    entradas vacías ("N/A"...) para estimar el sesgo de nivel (Zhao et al., 2021)
+  C. fecha         aviso "las noticias pueden ser posteriores a tu entrenamiento" en las 4 casillas del 2x2
   D. palabras      dev recortado a 25, 50 y 100 palabras de cuerpo
   E. titular       dev sin titular y solo con el titular
 
@@ -32,7 +32,7 @@ WORDS = (25, 50, 100)
 CONTEXT_FREE = (("N/A", "N/A"), ("[MASK]", "[MASK]"), (llm.NO_HEADLINE, ""))   # (titular, cuerpo)
 DATE_NOTICE = (" Puede haber noticias posteriores a tu fecha de entrenamiento: "
                "que no conozcas un hecho no implica que sea falso.")
-CELLS = ("dev_corto", "dev_reescrito", "originales", "sinteticos")   # casillas del 2×2
+CELLS = ("dev_corto", "dev_reescrito", "originales", "sinteticos")   # casillas del 2x2
 OUT_DIR = Path("results") / "sensibilidad_entrada"
 
 

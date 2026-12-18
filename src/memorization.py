@@ -7,7 +7,7 @@ Para cada noticia (texto crudo, sin limpiar) se calcula:
   - nll, mink: log-verosimilitud media y Min-K% Prob (Shi et al., 2024) sobre los primeros
     MAX_TOK tokens. Más alta = el modelo lo reconoce más.
   - zlib_ratio: nll normalizada por la compresibilidad del texto (Carlini et al., 2021),
-    para no confundir «texto fácil» con «texto memorizado».
+    para no confundir "texto fácil" con "texto memorizado".
 
 Además se guarda, por noticia, su `Id` (para cruzarla con las puntuaciones del clasificador),
 `n_marcadores` (cuántos *NUMBER*, *URL*... trae el texto) y `n_tokens`.
@@ -19,7 +19,7 @@ kind == "noticia": los desmentidos tienen otro registro). El resumen da el AUC c
 
 Cautela con dev/train: el 79 % de los textos traen marcadores (*NUMBER*, *URL*) que no están en
 el control ni en test. Bajan la verosimilitud, así que el AUC corpus-vs-control sale sesgado hacia
-«no memorizado» en dev. La comparación con el control se lee en test; en dev se usa `n_marcadores`
+"no memorizado" en dev. La comparación con el control se lee en test; en dev se usa `n_marcadores`
 como covariable.
 
 Uso local (CPU, modelo pequeño):
@@ -48,7 +48,7 @@ ROOT = Path(__file__).resolve().parents[1]
 PREFIX, CONT, MAX_TOK, K = 64, 48, 256, 0.2
 MARCADOR_RE = re.compile(r"\*(?:NUMBER|URL|PHONE|EMAIL)\*")
 MEDIDAS = ["nll", "mink", "zlib_ratio", "tok_match", "prefix_match"]
-# Signo para que «más alto = el modelo reconoce más el texto»
+# Signo para que "más alto = el modelo reconoce más el texto"
 RECONOCIMIENTO = {"mink": 1, "nll": -1, "zlib_ratio": -1, "tok_match": 1, "prefix_match": 1}
 
 
@@ -143,7 +143,7 @@ def run(tok, model, df, label, out_path=None, continuar: bool = True, save_every
 
 
 def recognition(res: pd.DataFrame) -> pd.DataFrame:
-    """Columnas rec_<medida> orientadas para que «más alto = más reconocido»."""
+    """Columnas rec_<medida> orientadas para que "más alto = más reconocido"."""
     out = res.copy()
     for c, sign in RECONOCIMIENTO.items():
         if c in out:

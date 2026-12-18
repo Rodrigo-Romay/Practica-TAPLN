@@ -1,10 +1,10 @@
 """Cruce de memorización y conocimiento con los aciertos del clasificador (solo CPU).
 
-Pregunta: ¿el clasificador acierta más en las noticias que el modelo «reconoce»?
+Pregunta: ¿el clasificador acierta más en las noticias que el modelo "reconoce"?
 
-  - `margen` = logit_diff × (+1 si Fake, −1 si True): positivo = acierto, y cuanto más alto, más
+  - `margen` = logit_diff x (+1 si Fake, -1 si True): positivo = acierto, y cuanto más alto, más
     seguro. Es la variable a explicar.
-  - Variables de reconocimiento (más alto = más reconocido): `rec_mink`, `rec_zlib_ratio`… de
+  - Variables de reconocimiento (más alto = más reconocido): `rec_mink`, `rec_zlib_ratio`... de
     `memorization.py`, y `familiaridad` / `cree_cierto` de `conocimiento.py`.
 
 Se mira por clase además de en conjunto: si el reconocimiento se correlaciona con la etiqueta (por
@@ -94,8 +94,8 @@ def by_quantile(df: pd.DataFrame, col: str, q: int = 4, n_boot: int = 2000) -> p
 
 
 def claim_auc(know: pd.DataFrame, n_boot: int = 2000) -> pd.DataFrame:
-    """Por conjunto y pregunta: AUC de −logit_si como clasificador Fake (solo con las dos clases),
-    media de logit_si, % «Sí» y masa en el formato pedido (`p_formato`, ~1 si responde Sí/No)."""
+    """Por conjunto y pregunta: AUC de -logit_si como clasificador Fake (solo con las dos clases),
+    media de logit_si, % "Sí" y masa en el formato pedido (`p_formato`, ~1 si responde Sí/No)."""
     rows = []
     for (s, preg), g in know.dropna(subset=["logit_si"]).groupby(["set", "pregunta"]):
         row = {"set": s, "pregunta": preg, "n": len(g), "logit_si_medio": g["logit_si"].mean(),
