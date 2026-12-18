@@ -3,7 +3,7 @@
 Reglas:
   - se excluye la fuente original de la noticia y su dominio (`Link` solo se usa para esto);
   - si se conoce una fecha límite, se descartan las evidencias posteriores;
-  - «sin evidencia» es un caso propio: se le dice al modelo y no equivale a «falsa».
+  - "sin evidencia" es un caso propio: se le dice al modelo y no equivale a "falsa".
   
 """
 import html
@@ -45,7 +45,7 @@ class EvidenceSource:
 
 
 class NullSource(EvidenceSource):
-    """Componente simulado: nunca encuentra nada (sirve para medir el efecto del prompt «sin evidencia»)."""
+    """Componente simulado: nunca encuentra nada (sirve para medir el efecto del prompt "sin evidencia")."""
     name = "ninguna"
 
     def search(self, query, k=3, fecha_max=None):

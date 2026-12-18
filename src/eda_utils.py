@@ -81,7 +81,7 @@ def style_features(headline: str, body: str) -> dict:
 def log_odds_z(X_pos, X_neg, alpha: float = 0.5):
     """Log-odds con prior de Dirichlet uniforme y z-score.
 
-    X_pos, X_neg: matrices dispersas de conteos (documentos × términos). Devuelve (log_odds, z).
+    X_pos, X_neg: matrices dispersas de conteos (documentos x términos). Devuelve (log_odds, z).
     
     A mayor z-score, más discriminativo es el término 
     """

@@ -14,10 +14,10 @@ Diseño para que no se pueda adivinar la clase por cómo se ha fabricado el text
   - El generador no es de la familia del clasificador (Gemma 4).
   - Las dos clases quedan equilibradas.
 
-El titular de un desmentido no sirve como afirmación falsa: quitar «No,» deja la frase verdadera.
+El titular de un desmentido no sirve como afirmación falsa: quitar "No," deja la frase verdadera.
 Por eso `afirmacion_falsa` se escribe a mano.
 
-Salidas en data/recent/ (no versionado). Las hojas que se editan a mano van con «;» y UTF-8 con BOM
+Salidas en data/recent/ (no versionado). Las hojas que se editan a mano van con ";" y UTF-8 con BOM
 para abrirlas en Excel.
 """
 import argparse
@@ -72,7 +72,7 @@ def is_yes(s):
 
 
 def read_sheet(path):
-    """Lee una hoja editada a mano (separador «;» o «,», UTF-8 o la codificación de Excel en Windows)."""
+    """Lee una hoja editada a mano (separador ";" o ",", UTF-8 o la codificación de Excel en Windows)."""
     path = Path(path)
     if not path.exists():
         raise SystemExit(f"Falta {path}")
@@ -147,7 +147,7 @@ def kind_of(headline):
 
 
 def quoted_claim(text, max_words=150):
-    """Fragmento que sigue a «Lo que circula:» (Maldita). Es una sugerencia: hay que revisarla."""
+    """Fragmento que sigue a "Lo que circula:" (Maldita). Es una sugerencia: hay que revisarla."""
     _, found, after = str(text).partition("Lo que circula:")
     return " ".join(after.split()[:max_words]) if found else ""
 

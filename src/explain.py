@@ -29,8 +29,8 @@ def split_sentences(text: str, max_frases: int = 40) -> list:
 def occlusion(score_fn, headline: str, body: str, max_frases: int = 40) -> pd.DataFrame:
     """Atribución por oclusión. `score_fn(titular, cuerpo) -> logit_diff` (mayor = más Fake).
 
-    Columnas: idx (-1 = titular), frase, score_base, score_sin, caida = score_base − score_sin
-    (positiva: la frase empuja hacia Fake) e importancia = caida × signo(score_base)
+    Columnas: idx (-1 = titular), frase, score_base, score_sin, caida = score_base - score_sin
+    (positiva: la frase empuja hacia Fake) e importancia = caida x signo(score_base)
     (positiva: la frase apoya la decisión tomada; la mayor es la frase más determinante).
     Coste: 1 + nº de frases (+1 si hay titular) pasadas por el modelo.
     """
@@ -50,7 +50,7 @@ def occlusion(score_fn, headline: str, body: str, max_frases: int = 40) -> pd.Da
 
 
 def occlusion_cost(inputs: pd.DataFrame, s_noticia: float, max_frases: int = 40) -> dict:
-    """Coste estimado de la oclusión: pasadas por el modelo y horas (pasadas × s/noticia)."""
+    """Coste estimado de la oclusión: pasadas por el modelo y horas (pasadas x s/noticia)."""
     n = sum(1 + len(split_sentences(b, max_frases)) + int(h != NO_HEADLINE)
             for h, b in zip(inputs["headline"], inputs["body"]))
     return {"noticias": len(inputs), "pasadas": int(n), "pasadas_por_noticia": n / max(len(inputs), 1),
@@ -141,7 +141,7 @@ def llm_justification(model, tok, headline: str, body: str, veredicto: str, max_
 def tfidf_terms(pipe, text: str, k: int = 8) -> pd.DataFrame:
     """Términos de `text` con más peso en un pipeline TF-IDF + clasificador lineal.
 
-    contribucion = tf-idf del término × coeficiente; positiva empuja hacia Fake, negativa hacia True.
+    contribucion = tf-idf del término x coeficiente; positiva empuja hacia Fake, negativa hacia True.
     """
     vec, clf = pipe[0], pipe[-1]
     x = vec.transform([text])
