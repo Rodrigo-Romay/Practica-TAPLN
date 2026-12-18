@@ -1,14 +1,3 @@
-"""Evaluador en línea de comandos.
-
-Ejemplos (desde la raíz del proyecto):
-  python src/evaluate.py --pred results/llm/piloto_dev_gemma4-31b.csv --split dev \
-      --nombre gemma4-31b --score-col logit_diff --umbral 0
-  python src/evaluate.py --pred results/final/pred_test_gemma4-31b.csv --split test \
-      --nombre gemma4-31b --final --quien "Nombre" --entrega results/final/entrega_gemma4-31b.txt
-
-Formato de predicciones: CSV con Id, pred (1 = Fake), score (mayor = más Fake).
-Evaluar en test exige --final y deja una línea en results/test_evaluations.log.
-"""
 import argparse
 import sys
 from pathlib import Path

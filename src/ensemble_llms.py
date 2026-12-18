@@ -1,4 +1,3 @@
-"""Combinación de Gemma y Qwen sobre las puntuaciones guardadas de dev."""
 from pathlib import Path
 
 import matplotlib.pyplot as plt

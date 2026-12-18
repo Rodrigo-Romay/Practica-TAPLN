@@ -1,12 +1,3 @@
-"""Análisis de la sensibilidad del few-shot (solo CPU, a partir de los CSV de puntuaciones).
-
-Preguntas:
-  - ¿Cuánto varían AUC, F1 y % de predicciones Fake al cambiar los ejemplos (semilla) o su orden?
-  - ¿Esa variación es mayor que la incertidumbre por muestreo (IC por bootstrap de una ejecución)?
-  - ¿Qué noticias cambian de predicción? ¿El orden mueve el umbral (sesgo hacia la etiqueta del
-    último ejemplo)?
-  - ¿Promediar varias semillas (ensemble de prompts) mejora o estabiliza?
-"""
 from pathlib import Path
 
 import numpy as np

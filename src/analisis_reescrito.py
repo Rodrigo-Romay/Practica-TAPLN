@@ -1,16 +1,3 @@
-"""Análisis de errores de `dev_reescrito`: ¿por qué el LLM marca más Fake al reescribir?
-
-Con el texto reescrito el LLM (configuración congelada, umbral 0) predice Fake el 67 % de las veces, frente
-al 50 % real. Hipótesis de partida: "lo vago y neutro le suena a Fake". Este script solo usa puntuaciones ya
-guardadas (CPU, sin etiquetas de test):
-
-  1. ¿Qué cambia el margen (`logit_diff`) al reescribir, por clase? Cada noticia se compara con ella misma
-     (dev_corto), así que el cambio es pareado.
-  2. ¿Qué rasgos del texto reescrito se asocian al margen y a su cambio? (vaguedad, frases genéricas, cifras,
-     nombres propios, longitud). Se informa Spearman con su p sin corregir: son pruebas exploratorias.
-
-Uso:  python src/analisis_reescrito.py   (escribe results/recent/analisis_reescrito_*.csv)
-"""
 import argparse
 import re
 import sys

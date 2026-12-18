@@ -1,22 +1,3 @@
-"""Recoge noticias recientes en español para un conjunto de control posterior al corte de los LLM.
-
-- True: portadas RSS de medios generalistas (texto completo del artículo).
-- Fake: artículos de verificadores (Maldita, Newtral, EFE Verifica) que desmienten un bulo.
-  Ojo: son el desmentido, no el bulo en sí; el registro es distinto al de una noticia falsa
-  (hablan *sobre* la afirmación). Sirven bien como control de memorización (solo importa que
-  el texto sea posterior al corte), pero no como evaluación de clasificación sin más cuidado.
-  Se guarda `kind` para poder separarlos.
-
-Salida: data/recent/recent.csv con las columnas del corpus (Id, Category, Topic, Source,
-Headline, Text, Link, label; label 1 = Fake) más Date y kind.
-
-Si la salida ya existe se acumula: se conservan sus artículos, solo se descargan los nuevos y la
-versión anterior queda en recent.bak.csv (los feeds solo guardan lo reciente). Con --pages se
-piden además páginas anteriores de los verificadores (`?paged=N`; no todos los feeds lo admiten).
-
-Uso:
-    python src/scrape_recent.py --per-feed 150 --pages 60 --since 2026-06-01
-"""
 import argparse
 import re
 import shutil

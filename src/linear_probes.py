@@ -1,4 +1,3 @@
-"""Sondas de veracidad. Ejecutar localmente para preparar el dataset privado de Kaggle."""
 from pathlib import Path
 from zipfile import ZipFile, ZIP_DEFLATED
 import hashlib

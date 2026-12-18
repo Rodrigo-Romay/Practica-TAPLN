@@ -1,9 +1,3 @@
-"""Definición común de los experimentos con LLM.
-Un experimento = conjunto a puntuar + modo (zero-shot, few-shot, RAG) + prompt. Los notebooks de dev
-y la ejecución final llaman a `experiment`, así que test se puntúa exactamente con el código probado en dev.
-
-Regla de los ejemplos: al puntuar dev (o train) la reserva es solo train; al puntuar test, train + dev.
-"""
 from pathlib import Path
 import pandas as pd
 import llm

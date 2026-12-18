@@ -1,30 +1,3 @@
-"""Diseño 2x2: dev reescrito con el mismo generador que los sintéticos.
-
-Pregunta: la caída del LLM en `sinteticos` (AUC -0,18 frente a dev_corto) ¿se debe a que las noticias son
-recientes o a que el generador neutraliza el estilo? Para separarlo hace falta pasar noticias antiguas
-(dev) por el mismo generador, prompt y parámetros:
-
-                       estilo original      estilo neutralizado
-    antiguo (dev)      dev_corto            dev_reescrito   <- este script
-    reciente           originales           sinteticos
-
-Pasos (desde la raíz del proyecto):
-
-  python src/rewrite_dev.py material    # local: elige noticias de dev y prepara el material
-  python src/rewrite_dev.py generar     # GPU (Kaggle): Qwen3-8B, mismo PROMPT que extract_claims
-  (revisar a mano data/recent/dev_reescrito_sin_revisar.csv: columna `revisado`=si y `notas`)
-  python src/rewrite_dev.py final       # local: deja data/recent/dev_reescrito.csv equilibrado
-
-Cuidados para que la comparación con `sinteticos` sea limpia:
-  - mismo PROMPT, mismo modelo, mismos parámetros y semilla (se importan de extract_claims);
-  - el material de las dos clases es de la misma forma (titular + principio de la noticia) y sus longitudes
-    siguen la distribución de los materiales de los sintéticos;
-  - se evita material con cifras anonimizadas (*NUMBER*) o URL, que el generador copiaría;
-  - los titulares en MAYÚSCULAS (15 % de las Fake y 1,5 % de las True en train) se pasan a minúsculas con
-    inicial en mayúscula: si no, el propio formato del material delataría la clase;
-  - se quitan créditos, datelines, agencias y medios con las mismas reglas del preprocesado.
-Solo usa dev, nunca test.
-"""
 import argparse
 import re
 import sys

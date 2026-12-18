@@ -1,4 +1,3 @@
-"""Clasificación selectiva de Gemma con las puntuaciones guardadas. Uso: python src/selective.py"""
 from pathlib import Path
 
 import matplotlib.pyplot as plt

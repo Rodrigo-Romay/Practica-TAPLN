@@ -1,11 +1,3 @@
-"""RAG opción B: evidencias externas tras una interfaz intercambiable (`EvidenceSource`).
-
-Reglas:
-  - se excluye la fuente original de la noticia y su dominio (`Link` solo se usa para esto);
-  - si se conoce una fecha límite, se descartan las evidencias posteriores;
-  - "sin evidencia" es un caso propio: se le dice al modelo y no equivale a "falsa".
-  
-"""
 import html
 import json
 import re

@@ -1,37 +1,3 @@
-"""Prueba de memorización: ¿el LLM ya conoce las noticias del corpus?
-
-Para cada noticia (texto crudo, sin limpiar) se calcula:
-  - prefix_match / tok_match: se da al modelo los primeros PREFIX tokens y se genera en greedy
-    los siguientes CONT; se compara con la continuación real. Un modelo que no ha visto el
-    texto acierta pocos tokens; uno que lo memorizó reproduce tramos largos.
-  - nll, mink: log-verosimilitud media y Min-K% Prob (Shi et al., 2024) sobre los primeros
-    MAX_TOK tokens. Más alta = el modelo lo reconoce más.
-  - zlib_ratio: nll normalizada por la compresibilidad del texto (Carlini et al., 2021),
-    para no confundir "texto fácil" con "texto memorizado".
-
-Además se guarda, por noticia, su `Id` (para cruzarla con las puntuaciones del clasificador),
-`n_marcadores` (cuántos *NUMBER*, *URL*... trae el texto) y `n_tokens`.
-
-Sin un control no se puede interpretar el valor absoluto. Se pasa --control con noticias
-posteriores al corte del modelo (CSV con columna Text; si trae `kind`, solo se usan las de
-kind == "noticia": los desmentidos tienen otro registro). El resumen da el AUC corpus-vs-control:
-~0,5 = indistinguibles (sin evidencia de memorización), >0,6 = el modelo trata el corpus como visto.
-
-Cautela con dev/train: el 79 % de los textos traen marcadores (*NUMBER*, *URL*) que no están en
-el control ni en test. Bajan la verosimilitud, así que el AUC corpus-vs-control sale sesgado hacia
-"no memorizado" en dev. La comparación con el control se lee en test; en dev se usa `n_marcadores`
-como covariable.
-
-Uso local (CPU, modelo pequeño):
-    python src/memorization.py --model Qwen/Qwen3-0.6B --n 60
-Kaggle (GPU):
-    python src/memorization.py --model google/gemma-4-31B-it --quant 4bit --split dev --n 0 \
-        --control data/recent/recent.csv
-    python src/memorization.py --model google/gemma-4-31B-it --quant 4bit --split test --n 200 \
-        --control data/recent/recent.csv      # reutiliza el control ya puntuado
-Las salidas (results/memorizacion/<modelo>_<split>.csv y <modelo>_control.csv) se guardan cada
-pocas noticias y se reanudan si la ejecución se corta.
-"""
 import argparse
 import re
 import sys

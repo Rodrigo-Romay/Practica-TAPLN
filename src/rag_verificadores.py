@@ -1,35 +1,3 @@
-"""RAG con verificadores: ¿ayuda a Gemma recuperar desmentidos ya publicados?
-
-El RAG B (notebook 05) se descartó porque Wikipedia no cubre este tipo de noticias. Aquí la fuente es la
-que sí las cubre: los 262 desmentidos de Newtral, EFE Verifica y Maldita de `data/recent/recent.csv`.
-Es *claim retrieval*: buscar si la afirmación ya está verificada.
-
-Recuperación: BGE-M3 (`rag.index.STEmbedder`) sobre titular + principio de cada desmentido; consulta =
-titular + principio de la noticia; los `K_EVID` desmentidos más parecidos por coseno. Se ponen antes de la
-noticia con el mismo bloque y el mismo prompt de sistema que el RAG B (`llm_fewshot.PROMPTS["evidencias"]`,
-`rag.evidence.format_evidence`). Todo lo demás es el sistema congelado: `gemma4-31b`, los mismos 8 ejemplos
-fijos (semilla 42, 150 palabras; como `evaluate_recent.py`) y umbral 0.
-
-Reglas contra la fuga:
-  - Se excluye siempre el desmentido del que salió la noticia (mismo `Link`). Las Fake de originales son el
-    bulo citado dentro de ese desmentido y las de sintéticos se generaron a partir de él.
-  - Condición `estricta`: además se excluyen los casi duplicados de ese desmentido (coseno >= `UMBRAL_DUP` con
-    él), es decir, otros verificadores desmintiendo el mismo bulo. Mide cuánto viene de encontrar *el mismo
-    bulo* y cuánto de encontrar desmentidos *del mismo tema*. `UMBRAL_DUP` se fija antes de ver resultados.
-  - Las True son noticias reales: no tienen desmentido de origen y no se excluye nada.
-
-Condiciones (`CONDICIONES`), todas con el prompt `evidencias`:
-  - `sin_evidencia`: el bloque dice "ninguna". Separa el efecto del prompt del de las evidencias.
-  - `verificadores`: los 3 desmentidos más parecidos, sin el de origen.
-  - `estricta`: igual, sin el de origen ni sus casi duplicados.
-La referencia sin RAG son las puntuaciones congeladas ya guardadas (`results/llm`, `results/recent`).
-
-Conjuntos: originales (44) y sintéticos (108), que la base cubre, y dev (290), que no cubre (noticias de
-2018-2021 frente a desmentidos de 2026): control de qué pasa cuando las evidencias son irrelevantes.
-
-Para ir más rápido se reutiliza la caché KV del prefijo común (sistema + ejemplos) de
-`fewshot_sensibilidad.PrefixScorer`; se comprueba contra la pasada completa y se desactiva sola si no coincide.
-"""
 import re
 import time
 from pathlib import Path

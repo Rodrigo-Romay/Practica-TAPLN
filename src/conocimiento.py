@@ -1,20 +1,3 @@
-"""Prueba de conocimiento del hecho: ¿sabe el LLM, sin leer la noticia, si lo que cuenta ocurrió?
-
-Memorizar el texto (`memorization.py`) y conocer el hecho son cosas distintas: un modelo puede no
-reproducir una noticia palabra por palabra y aun así saber que el hecho ocurrió (o que era un bulo).
-Aquí se le da SOLO la afirmación central (el titular o, si no hay, la primera frase del cuerpo) y
-se le hacen dos preguntas, leyendo el primer token de la respuesta igual que en `llm.py`:
-
-  - conoce : "¿Conocías este hecho?"               -> logit_si alto = le resulta familiar.
-  - ocurrio: "Según lo que sabes, ¿ocurrió esto?"   -> logit_si alto = cree que es verdad.
-
-`logit_si` = log P(Sí) - log P(No). Con "ocurrio", -logit_si es un clasificador que solo ve el
-titular y lo que el modelo sabe del mundo. Si en dev ordena casi tan bien como el clasificador con
-la noticia entera y en noticias recientes no, el clasificador se apoya en conocimiento previo.
-
-Cautela: un titular también tiene estilo (mayúsculas, exclamaciones), así que "ocurrio" no mide
-conocimiento puro. Por eso se compara con noticias recientes, donde el modelo no puede saber nada.
-"""
 import re
 import time
 from pathlib import Path

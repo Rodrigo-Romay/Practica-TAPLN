@@ -1,25 +1,3 @@
-"""Del desmentido al bulo: prepara conjuntos Fake/True posteriores al corte de los LLM.
-
-Pasos (desde la raíz del proyecto), con data/recent/recent.csv ya creado por scrape_recent.py:
-
-  python src/extract_claims.py revision     # local: crea/actualiza revision.csv (se rellena a mano)
-  python src/extract_claims.py originales   # local, sin LLM: bulos copiados a mano + noticias reales
-  python src/extract_claims.py generar      # GPU (Kaggle): textos sintéticos de las dos clases
-  python src/extract_claims.py final        # local: se queda con los sintéticos aprobados a mano
-
-Diseño para que no se pueda adivinar la clase por cómo se ha fabricado el texto:
-  - Fake y True pasan por el mismo modelo, el mismo prompt y los mismos parámetros.
-  - El material de entrada tiene una longitud comparable: la afirmación falsa (escrita a mano) o el
-    titular y primeras frases de una noticia real, recortados a un número parecido de palabras.
-  - El generador no es de la familia del clasificador (Gemma 4).
-  - Las dos clases quedan equilibradas.
-
-El titular de un desmentido no sirve como afirmación falsa: quitar "No," deja la frase verdadera.
-Por eso `afirmacion_falsa` se escribe a mano.
-
-Salidas en data/recent/ (no versionado). Las hojas que se editan a mano van con ";" y UTF-8 con BOM
-para abrirlas en Excel.
-"""
 import argparse
 import re
 import shutil
