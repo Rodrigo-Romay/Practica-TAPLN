@@ -1,16 +1,3 @@
-"""Sensibilidad de Gemma 4 a la entrada (configuración congelada, sin ajustar nada).
-
-¿Cómo cambia la decisión si cambia lo que se le da? Cinco pruebas, todas descriptivas:
-
-  A. material      las ~25 palabras de partida del generador, sin reescribir (separa recortar de reescribir)
-  B. contextual    entradas vacías ("N/A"...) para estimar el sesgo de nivel (Zhao et al., 2021)
-  C. fecha         aviso "las noticias pueden ser posteriores a tu entrenamiento" en las 4 casillas del 2x2
-  D. palabras      dev recortado a 25, 50 y 100 palabras de cuerpo
-  E. titular       dev sin titular y solo con el titular
-
-  python src/sensibilidad_entrada.py puntuar   # GPU (Kaggle): puntúa; reanudable
-  python src/sensibilidad_entrada.py evaluar   # CPU: tablas frente a las puntuaciones congeladas
-"""
 import argparse
 import sys
 from pathlib import Path

@@ -1,16 +1,3 @@
-"""Ejecución final sobre test: se puntúa y se evalúa una sola vez con la configuración congelada.
-
-La configuración (`results/final/config_final.json`) la escribe `06_calibracion` con decisiones tomadas
-solo con dev y leave-topic-out. Pasos (desde la raíz del proyecto):
-
-  python src/run_final.py puntuar                 # GPU (Kaggle): puntúa test con cada sistema; reanudable
-  python src/run_final.py baseline                # CPU: TF-IDF entrenado con train + dev
-  python src/run_final.py predicciones            # CPU: formato común + predicciones_test.csv
-  python src/run_final.py evaluar --final --quien "Nombre"   # CPU: usa las etiquetas; queda registrado
-
-`puntuar`, `baseline` y `predicciones` no leen las etiquetas de test. `evaluar` se niega a repetirse
-salvo con --repetir "motivo", que también queda en results/test_evaluations.log.
-"""
 import argparse
 import json
 import sys

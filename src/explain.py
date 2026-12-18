@@ -1,12 +1,3 @@
-"""Explicabilidad: atribución por oclusión de frases (LLM) y términos con más peso (TF-IDF).
-
-Oclusión: se vuelve a puntuar la noticia quitando cada frase y se mide cuánto cambia `logit_diff`.
-Es una explicación basada en el modelo (qué frases mueven su puntuación), no una prueba causal ni
-una verificación de hechos: las frases interactúan entre sí y quitar una cambia también el contexto.
-
-Este módulo no importa torch: la función de puntuación se le pasa desde fuera
-(`llm_score_fn` la construye con un modelo cargado).
-"""
 import re
 from pathlib import Path
 

@@ -1,18 +1,3 @@
-"""¿Se complementan los modelos? Solo dev y puntuaciones ya guardadas (CPU, sin test).
-
-Preguntas:
-  1. ¿Fallan los modelos en las mismas noticias? Se compara cuántas noticias fallan k modelos con lo que se
-     esperaría si los errores fueran independientes. Si fallan más juntos de lo esperado, no se complementan.
-  2. ¿Mejora un ensemble sobre el mejor modelo? (media de logits tipificados, IC por bootstrap pareado.)
-  3. ¿Sirve el desacuerdo entre modelos como señal de duda?
-
-Dos grupos de puntuaciones, todas en dev:
-  - `zero-shot`: cinco modelos con el mismo prompt `base` y sin ejemplos (piloto);
-  - `mejores configuraciones`: Gemma 4 (la congelada, few-shot k = 8) y Qwen3.8 de 27B (prompt detallado, k = 8).
-Las decisiones usan umbral 0 sobre `logit_diff`, como en el sistema congelado.
-
-Uso:  python src/complementariedad.py
-"""
 import argparse
 import sys
 from itertools import product
