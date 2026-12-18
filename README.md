@@ -1,39 +1,39 @@
 # Detección de noticias falsas en español con LLM y RAG (FakeDeS)
 
-Práctica de **Técnicas Avanzadas de Procesamiento del Lenguaje Natural**. Equipo: Hugo Toja, Rodrigo Romay y Brais Fojo.
+Práctica de Técnicas Avanzadas de Procesamiento del Lenguaje Natural. Equipo: Hugo Toja, Rodrigo Romay y Brais Fojo.
 
-Clasificamos noticias en español como **Fake** o **True** con el corpus FakeDeS (IberLEF 2021). Comparamos *baselines* clásicos (TF-IDF + SVM), LLM abiertos con *prompting* y *few-shot*, tres variantes de RAG y un encoder afinado. Después estudiamos **por qué funciona el mejor sistema**: si depende de la memorización, del conocimiento de los hechos o del estilo del corpus.
+Clasificamos noticias en español como Fake o True con el corpus FakeDeS (IberLEF 2021). Comparamos *baselines* clásicos (TF-IDF + SVM), LLM abiertos con *prompting* y *few-shot*, tres variantes de RAG y un encoder afinado. Después estudiamos por qué funciona el mejor sistema: si depende de la memorización, del conocimiento de los hechos o del estilo del corpus.
 
-La métrica oficial es el **F1 de la clase Fake**. El mejor sistema de la competición sacó 0,7666.
+La métrica oficial es el F1 de la clase Fake. El mejor sistema de la competición sacó 0,7666.
 
 ## Resultado principal
 
-El sistema final es **Gemma 4 31B** (`google/gemma-4-31B-it`, 4 bits) con 8 ejemplos fijos en el prompt y umbral 0 sobre `logit_diff` = log P(«Falsa») − log P(«Verdadera»). Se eligió solo con dev y se congeló en [`results/final/config_final.json`](results/final/config_final.json) antes de mirar test.
+El sistema final es Gemma 4 31B (`google/gemma-4-31B-it`, 4 bits) con 8 ejemplos fijos en el prompt y umbral 0 sobre `logit_diff` = log P("Falsa") - log P("Verdadera"). Se eligió solo con dev y se congeló en [`results/final/config_final.json`](results/final/config_final.json) antes de mirar test.
 
-| Sistema | dev: F1 Fake / AUC | **test: F1 Fake [IC 95 %]** | test: AUC |
+| Sistema | dev: F1 Fake / AUC | test: F1 Fake [IC 95 %] | test: AUC |
 |---|---|---|---|
-| **Gemma 4 31B, k = 8 (sistema final)** | 0,942 / 0,988 | **0,857** [0,824; 0,888] | 0,951 |
+| Gemma 4 31B, k = 8 (sistema final) | 0,942 / 0,988 | 0,857 [0,824; 0,888] | 0,951 |
 | BETO afinado (media de 3 semillas) | 0,853 / 0,938 | 0,758 [0,717; 0,798] | 0,832 |
 | TF-IDF de caracteres + SVM | 0,806 / 0,886 | 0,649 [0,597; 0,698] | 0,816 |
-| *Baseline* oficial BERT (organizadores) | – | 0,7321 | – |
-| Mejor sistema de FakeDeS 2021 | – | 0,7666 | – |
+| *Baseline* oficial BERT (organizadores) | - | 0,7321 | - |
+| Mejor sistema de FakeDeS 2021 | - | 0,7666 | - |
 
-Test se evaluó **una sola vez** con la configuración congelada. La evaluación final quedó registrada en [`results/test_evaluations.log`](results/test_evaluations.log). Las evaluaciones descriptivas posteriores (como la del encoder) se indican como tales en el diario. La comparación con la competición es orientativa: un LLM de 2025-2026 puede haber visto noticias del corpus, que llega hasta 2021. Eso es justo lo que estudian los experimentos de la segunda parte.
+Test se evaluó una sola vez con la configuración congelada. La evaluación final quedó registrada en [`results/test_evaluations.log`](results/test_evaluations.log). Las evaluaciones descriptivas posteriores (como la del encoder) se indican como tales en el diario. La comparación con la competición es orientativa: un LLM de 2025-2026 puede haber visto noticias del corpus, que llega hasta 2021. Eso es justo lo que estudian los experimentos de la segunda parte.
 
 ## Qué hemos aprendido
 
 - **El LLM con *few-shot* es claramente el mejor.** Supera al SVM en +0,21 de F1 en test. Recuperar ejemplos parecidos de train (RAG) no lo mejora, Wikipedia no tiene evidencias útiles para estas noticias y los *ensembles* con otros modelos tampoco ganan de forma significativa. Con desmentidos de verificadores como evidencia, el AUC sube en las noticias recientes (+0,05), pero la parte atribuible a las evidencias no es significativa y en parte se debe a que la base solo contiene desmentidos. Los errores que quedan son noticias difíciles para todos los modelos, algunas con etiqueta discutible.
-- **No hay memorización literal del corpus** (Min-K% Prob y continuación, AUC ≈ 0,5 frente a noticias posteriores). Sí hay algo de conocimiento de los hechos, pero el clasificador mantiene AUC 0,98 en las noticias que menos conoce.
-- **Con noticias posteriores al corte del modelo el rendimiento baja, pero sigue alto.** El AUC pasa de 0,976 en dev recortado a 0,897 en bulos reales recientes y a 0,794 en noticias sintéticas recientes.
-- **El LLM depende poco del estilo; el SVM y el encoder, mucho.** Al reescribir las noticias de dev con otro modelo (mismo contenido, otra redacción), el AUC del LLM baja 0,055, el del SVM 0,229 y el de BETO 0,248. Un modelo afinado con 676 noticias aprende sobre todo cómo están escritas las falsas del corpus.
-- **El sistema es robusto a sus propias elecciones.** Cambiar la semilla o el orden de los ejemplos mueve el AUC ±0,003, menos que la incertidumbre de dev. Con 25 palabras de la noticia conserva casi todo el AUC.
-- **`p_fake` no es una probabilidad.** Está saturada, y *temperature scaling* mejora el ECE sin llegar a calibrarla fuera de dev. El margen sí sirve para decidir qué noticias revisar a mano: en test, revisando el 18,7 % se captaría el 54 % de los fallos.
+- No hay memorización literal del corpus (Min-K% Prob y continuación, AUC ~0,5 frente a noticias posteriores). Sí hay algo de conocimiento de los hechos, pero el clasificador mantiene AUC 0,98 en las noticias que menos conoce.
+- Con noticias posteriores al corte del modelo el rendimiento baja, pero sigue alto. El AUC pasa de 0,976 en dev recortado a 0,897 en bulos reales recientes y a 0,794 en noticias sintéticas recientes.
+- El LLM depende poco del estilo; el SVM y el encoder, mucho. Al reescribir las noticias de dev con otro modelo (mismo contenido, otra redacción), el AUC del LLM baja 0,055, el del SVM 0,229 y el de BETO 0,248. Un modelo afinado con 676 noticias aprende sobre todo cómo están escritas las falsas del corpus.
+- El sistema es robusto a sus propias elecciones. Cambiar la semilla o el orden de los ejemplos mueve el AUC ±0,003, menos que la incertidumbre de dev. Con 25 palabras de la noticia conserva casi todo el AUC.
+- `p_fake` no es una probabilidad. Está saturada, y *temperature scaling* mejora el ECE sin llegar a calibrarla fuera de dev. El margen sí sirve para decidir qué noticias revisar a mano: en test, revisando el 18,7 % se captaría el 54 % de los fallos.
 
-El detalle de cada experimento, con sus cifras, decisiones y limitaciones, está en el **[diario de trabajo](doc/diario_trabajo.md)**.
+El detalle de cada experimento, con sus cifras, decisiones y limitaciones, está en el [diario de trabajo](doc/diario_trabajo.md).
 
 ## Notebooks
 
-Se leen en orden y se guardan con sus salidas. Los que necesitan GPU se ejecutaron en Kaggle (2× T4); en local, sin GPU, la mayoría se salta la puntuación y reanaliza los resultados guardados en `results/` (el 18 solo funciona en Kaggle).
+Se leen en orden y se guardan con sus salidas. Los que necesitan GPU se ejecutaron en Kaggle (2x T4); en local, sin GPU, la mayoría se salta la puntuación y reanaliza los resultados guardados en `results/` (el 18 solo funciona en Kaggle).
 
 | Notebook | Qué hace | GPU |
 |---|---|---|
@@ -53,7 +53,7 @@ Se leen en orden y se guardan con sus salidas. Los que necesitan GPU se ejecutar
 | [17_ensemble_llms](notebooks/17_ensemble_llms.ipynb) | *Ensemble* aprendido de Gemma y Qwen | No |
 | [18_sondas_lineales](notebooks/18_sondas_lineales.ipynb) | Sondas lineales sobre BGE-M3 y las 60 capas de Gemma | Sí |
 
-La numeración tiene huecos (09, 15 y 16): esos números no se llegaron a usar. Varios análisis sin notebook propio (conjuntos recientes, diseño 2×2 de estilo frente a antigüedad, complementariedad de modelos) se ejecutan con los scripts de `src/` y están documentados en el diario.
+La numeración tiene huecos (09, 15 y 16): esos números no se llegaron a usar. Varios análisis sin notebook propio (conjuntos recientes, diseño 2x2 de estilo frente a antigüedad, complementariedad de modelos) se ejecutan con los scripts de `src/` y están documentados en el diario.
 
 ## Estructura
 
@@ -70,13 +70,13 @@ Módulos principales de `src/`:
 
 | Módulo | Para qué |
 |---|---|
-| `process_data.py`, `preprocessing.py` | De los `.xlsx` a CSV y limpieza común (titular sin duplicar, sin URL, medios ni *datelines*, cifras → `NUM`) |
+| `process_data.py`, `preprocessing.py` | De los `.xlsx` a CSV y limpieza común (titular sin duplicar, sin URL, medios ni *datelines*, cifras -> `NUM`) |
 | `baselines.py`, `data_utils.py` | TF-IDF + clasificadores lineales y particiones por grupos |
 | `llm.py`, `llm_fewshot.py` | Puntuación con LLM por `logit_diff` y construcción de prompts *few-shot* |
 | `rag/` | Índice BGE-M3 (`index.py`) y fuentes de evidencias (`evidence.py`) |
 | `evaluation.py`, `evaluate.py` | Métricas con IC por *bootstrap*, comparación pareada y registro de uso de test |
 | `run_final.py` | Ejecución final en test con la configuración congelada |
-| `evaluate_recent.py`, `scrape_recent.py`, `extract_claims.py`, `rewrite_dev.py` | Conjuntos de noticias recientes y diseño 2×2 |
+| `evaluate_recent.py`, `scrape_recent.py`, `extract_claims.py`, `rewrite_dev.py` | Conjuntos de noticias recientes y diseño 2x2 |
 
 ## Cómo reproducirlo
 
@@ -93,7 +93,7 @@ python src/process_data.py --train data/raw/train.xlsx --dev data/raw/developmen
 python -m pytest -q
 ```
 
-**Notebooks con GPU (Kaggle).** Se importa el `.ipynb` en un notebook de Kaggle con *GPU T4 ×2* e Internet activado. Las primeras celdas preparan el entorno (clonan el repositorio o lo leen de un dataset) y procesan los datos; cada notebook explica al principio qué hay que añadir como *Input*. Los modelos de 27-31B solo caben en 2× T4 cuantizados a 4 bits. Las ejecuciones son reanudables: si se corta, se añade como *Input* la salida de la versión anterior.
+**Notebooks con GPU (Kaggle).** Se importa el `.ipynb` en un notebook de Kaggle con *GPU T4 x2* e Internet activado. Las primeras celdas preparan el entorno (clonan el repositorio o lo leen de un dataset) y procesan los datos; cada notebook explica al principio qué hay que añadir como *Input*. Los modelos de 27-31B solo caben en 2x T4 cuantizados a 4 bits. Las ejecuciones son reanudables: si se corta, se añade como *Input* la salida de la versión anterior.
 
 **Evaluación final.** Ya está hecha y no debe repetirse. El orden fue este:
 
@@ -108,7 +108,7 @@ python src/run_final.py evaluar --final --quien "Nombre"   # una sola vez; queda
 
 ## Reglas que hemos seguido
 
-- **Test no decide nada.** Toda elección (modelo, prompt, k, umbral, hiperparámetros) se hizo en dev o con validación cruzada en train. Cada uso posterior de test es descriptivo y queda registrado.
-- **Sin atajos.** `Source`, `Link`, el dominio y `Topic` no se usan como entrada: en el EDA, la fuente sola acertaba el 98,5 % de dev.
-- **Siempre con incertidumbre.** F1 Fake, AUC con IC del 95 % por *bootstrap* y % de predicciones Fake. Las comparaciones entre sistemas son pareadas.
-- **Un experimento, una rama.** Cada experimento tiene su rama `feature/<Nombre>`, su notebook, su carpeta en `results/` y su entrada en el diario. Los resultados negativos también se documentan.
+- Test no decide nada. Toda elección (modelo, prompt, k, umbral, hiperparámetros) se hizo en dev o con validación cruzada en train. Cada uso posterior de test es descriptivo y queda registrado.
+- Sin atajos. `Source`, `Link`, el dominio y `Topic` no se usan como entrada: en el EDA, la fuente sola acertaba el 98,5 % de dev.
+- Siempre con incertidumbre. F1 Fake, AUC con IC del 95 % por *bootstrap* y % de predicciones Fake. Las comparaciones entre sistemas son pareadas.
+- Un experimento, una rama. Cada experimento tiene su rama `feature/<Nombre>`, su notebook, su carpeta en `results/` y su entrada en el diario. Los resultados negativos también se documentan.
